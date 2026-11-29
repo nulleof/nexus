@@ -422,8 +422,29 @@ pub(crate) async fn run_scoped(
             let _ = scope.record_interruption(acknowledged);
         }
     }
-    let _ = child.kill().await;
-    let _ = child.wait().await;
+    if scoped.is_some() {
+        // Give the official server a chance to release its persistent thread writer before exit.
+        if !thread.is_empty() {
+            let unsubscribe = async {
+                write(&mut stdin, json!({"id":100,"method":"thread/unsubscribe","params":{"threadId":thread}})).await?;
+                while let Some(line) = lines.next_line().await.map_err(|e| e.to_string())? {
+                    let packet: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+                    if packet["id"] == 100 { break; }
+                }
+                Ok::<_, String>(())
+            };
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(3), unsubscribe).await;
+        }
+        drop(stdin);
+        let graceful = tokio::time::timeout(std::time::Duration::from_secs(6), child.wait()).await;
+        if !matches!(graceful, Ok(Ok(_))) {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+        }
+    } else {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+    }
     let mut err_task = err_task;
     let stderr = match tokio::time::timeout(std::time::Duration::from_secs(2), &mut err_task).await {
         Ok(value) => value.unwrap_or_default(),
