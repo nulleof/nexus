@@ -456,9 +456,39 @@ pub(crate) async fn run_scoped(
     if result.as_ref().err().map(String::as_str) == Some(super::chat_runs::STOPPED) {
         return Err(super::chat_runs::STOPPED.into());
     }
+    if provider == "codex" && scoped.is_none() && windows_runtime_unavailable(&stderr) {
+        return Err("NEXUS_CODEX_WINDOWS_RUNTIME_UNAVAILABLE".into());
+    }
     result
         .map(|(text, log)| (text, format!("{log}\n{stderr}")))
         .map_err(|e| format!("{e}\n{stderr}"))
+}
+
+fn windows_runtime_unavailable(stderr: &str) -> bool {
+    stderr.lines().any(|line| {
+        let Ok(entry) = serde_json::from_str::<Value>(line) else {
+            return false;
+        };
+        entry["level"] == "ERROR"
+            && entry["target"] == "codex_core::tools::router"
+            && entry["fields"]["error"].as_str().is_some_and(|error| {
+                error.contains("app runtime provisioning service is unavailable; refusing helper fallback")
+            })
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn detects_provider_runtime_failure_from_structured_stderr() {
+    let diagnostic = json!({
+        "level": "ERROR",
+        "target": "codex_core::tools::router",
+        "fields": {"error": "exec_command failed: app runtime provisioning service is unavailable; refusing helper fallback"}
+    });
+    assert!(windows_runtime_unavailable(&diagnostic.to_string()));
+    assert!(!windows_runtime_unavailable(diagnostic["fields"]["error"].as_str().unwrap()));
+    let unrelated = json!({"level":"ERROR", "target":"codex_core::tools::router","fields":{"error":"Other failure"}});
+    assert!(!windows_runtime_unavailable(&unrelated.to_string()));
 }
 
 /// Codex thread config: reasoning effort, plus the Nexus browser gateway when this chat has one.

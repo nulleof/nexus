@@ -58,6 +58,7 @@ export function ProjectNavigation({
   disabled,
   busy,
   onConnections,
+  addProjectButtonRef,
 }) {
   const [chats, setChats] = useState([]),
     [folders, setFolders] = useState([]),
@@ -628,6 +629,7 @@ export function ProjectNavigation({
               <FolderInput size={15} />
             </button>
             <button
+              ref={addProjectButtonRef}
               title={loc('Добавить проект')}
               aria-label={loc('Добавить проект')}
               disabled={disabled || busy}

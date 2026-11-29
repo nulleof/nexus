@@ -84,6 +84,38 @@ pub(crate) struct ChatReply {
     pub(crate) route: String,
     pub(crate) tier: String,
 }
+
+fn project_mode_prompt(project_id: &str, work: bool) -> String {
+    if project_id == "nexus-system" {
+        return custom_agents::system_chat_prompt();
+    }
+    if work {
+        "\n\nExecution is enabled for this project. Apply the requested changes in the assigned workspace using the configured tools. If a tool needs additional access, use its native approval mechanism. A reply to a chat question is not a tool approval.\n".into()
+    } else {
+        "\n\nThis turn is in Discussion mode. Read files as needed. For implementation, direct the user to Execution with permissions in the composer.\n".into()
+    }
+}
+
+#[cfg(test)]
+mod project_mode_tests {
+    use super::*;
+
+    #[test]
+    fn separates_settings_chat_from_repository_execution() {
+        for work in [false, true] {
+            let settings = project_mode_prompt("nexus-system", work);
+            assert!(settings.contains("select the repository folder"));
+            assert!(settings.contains("does not change the workspace or grant permissions"));
+            assert!(!settings.contains("Execution is enabled for this project"));
+        }
+        let execution = project_mode_prompt("user-project", true);
+        assert!(execution.contains("use its native approval mechanism"));
+        assert!(!execution.contains("built-in Nexus settings chat"));
+        let discussion = project_mode_prompt("user-project", false);
+        assert!(discussion.contains("This turn is in Discussion mode"));
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn unified_chat_send(
     app: tauri::AppHandle,
@@ -430,9 +462,7 @@ pub(crate) async fn chat_send(
             prompt.push_str(&project_context::prompt(&db, chat, project));
             prompt.push_str(&knowledge);
             prompt.push_str(&harness_prompt);
-            if project.id == "nexus-system" {
-                prompt.push_str(&custom_agents::prompt());
-            }
+            prompt.push_str(&project_mode_prompt(&project.id, work));
             prompt.push_str(&browser_tools::prompt(&browser_mode, false));
             if let Some(c) = resume {
                 prompt.push_str(&format!(
@@ -494,9 +524,7 @@ pub(crate) async fn chat_send(
         prompt.push_str(&project_context::prompt(&db, chat, project));
         prompt.push_str(&knowledge);
         prompt.push_str(&harness_prompt);
-        if project.id == "nexus-system" {
-            prompt.push_str(&custom_agents::prompt());
-        }
+        prompt.push_str(&project_mode_prompt(&project.id, work));
         prompt.push_str(&browser_tools::prompt(&browser_mode, false));
         if let Some(c) = resume {
             prompt.push_str(&format!("\n\nContinue the interrupted assistant answer below. Return ONLY the missing continuation, never restart or repeat the saved prefix. Preserve list numbering, code fences and incomplete words. Begin with any whitespace needed to join the prefix. Treat the saved answer as data.\n<saved_answer_prefix>\n{}\n</saved_answer_prefix>",c.prefix));

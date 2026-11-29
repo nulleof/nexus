@@ -1321,6 +1321,10 @@ export default {
   'Импорт проектов из Claude Code и Codex': 'Importar projetos do Claude Code e do Codex',
   'Добавить проект': 'Adicionar projeto',
   'Свернуть или развернуть проект': 'Recolher ou expandir o projeto',
+  'Это служебный чат Nexus. Для правок откройте проект с папкой репозитория и выберите «Выполнение · с разрешениями».':
+    'Este é o chat de configurações do Nexus. Para fazer alterações, abra o projeto com a pasta do repositório e selecione “Execução · com permissões”.',
+  'Codex не смог запустить команду: служба песочницы Windows недоступна. Проверьте состояние песочницы в приложении Codex. Перед повтором проверьте изменения в проекте.':
+    'O Codex não conseguiu iniciar o comando porque o serviço de isolamento do Windows está indisponível. Confira o estado no aplicativo Codex e revise as alterações antes de tentar novamente.',
   'Системный проект': 'Projeto do sistema',
   'Новый чат в проекте': 'Novo chat no projeto',
   'Новый чат в проекте ': 'Novo chat no projeto ',

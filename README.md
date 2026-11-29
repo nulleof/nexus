@@ -4,7 +4,7 @@ CodexOrc is a Windows 11 x64 desktop app for coordinating a native ChatGPT Proje
 
 ## Install and bind a project
 
-1. Run the unsigned `CodexOrc_0.25.3_x64-setup.exe` installer and launch **CodexOrc** from the Start menu. Windows needs WebView2 and Git for Windows. If Codex CLI is absent, install the official Windows Node.js LTS distribution with npm (Node.js 22 or later).
+1. Run the unsigned `CodexOrc_0.25.4_x64-setup.exe` installer and launch **CodexOrc** from the Start menu. Windows needs WebView2 and Git for Windows. If Codex CLI is absent, install the official Windows Node.js LTS distribution with npm (Node.js 22 or later).
 2. Open **Agents and connections** and choose the primary action on **OpenAI Codex**. CodexOrc reuses a compatible CLI and its current official sign-in when available. Otherwise it installs the official npm package in the current user's local app data and prompts for the official sign-in. The app checks the signed-in model catalog for GPT-6.2 Sol and High.
 3. Create a project in the sidebar and select the root of a local Git repository.
 4. Open **ChatGPT** in the CodexOrc header. Enter the primary discussion conversation URL. Expand **Bind existing ChatGPT project**, enter the copied project URL and confirm that the primary conversation appears inside it. Save the project binding. For single-conversation mode, save only the conversation using **Save**.
@@ -16,6 +16,12 @@ CodexOrc is a Windows 11 x64 desktop app for coordinating a native ChatGPT Proje
 Native Chat handoffs require user action. The review loop uses the same Codex thread for corrections. See the [native Chat capability matrix](BLOCKERS.md).
 
 Each local project uses one Git repository root and its bound worktrees. Final technical verification and commits inside the connected repository are owner-controlled.
+
+### Work on the Nexus repository from Nexus
+
+Use a project whose working folder is the checkout you want to edit. The built-in **Nexus settings** chat has an application workspace. From that chat, select **Add project** and choose your Git checkout, or open the existing project for that folder in the sidebar. In its chat, choose **Execution · with permissions** and submit the task. Confirm tool permissions using the approval card when prompted. A path in a chat message or an answer to a clarification card leaves the workspace and permissions as configured.
+
+If Codex reports that its Windows sandbox provisioning service is unavailable, Nexus marks the turn as interrupted and preserves the draft for retry. Check the Windows sandbox status in the Codex app and inspect the checkout before retrying because earlier actions in the turn may have succeeded.
 
 ### Windows CLI setup and diagnostics
 

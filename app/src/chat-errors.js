@@ -2,6 +2,10 @@ import {loc} from './i18n.js';
 // User-facing chat errors. Do not expose raw provider JSON, routes or credentials.
 export function chatErrorMessage(error) {
   const text = String(error ?? '');
+  if (text === 'NEXUS_CODEX_WINDOWS_RUNTIME_UNAVAILABLE')
+    return loc(
+      'Codex не смог запустить команду: служба песочницы Windows недоступна. Проверьте состояние песочницы в приложении Codex. Перед повтором проверьте изменения в проекте.'
+    );
   if (/NEXUS_RATE_LIMIT|No remaining usable account after quota failures/i.test(text))
     return loc(
       'Провайдер временно ограничил запросы. Точное время восстановления неизвестно. Запрос сохранён — выберите другую доступную модель или повторите позже.'

@@ -162,6 +162,7 @@ function App() {
     [navCollapsed, setNavCollapsed] = useState(false),
     [agentPermission, setAgentPermission] = useState(null);
   const pendingChatRef = useRef(null),
+    addProjectButtonRef = useRef(null),
     sendingRef = useRef(false),
     viewRef = useRef({}),
     fileInputRef = useRef(null),
@@ -2022,6 +2023,7 @@ function App() {
         activeChat={activeChat}
         disabled={filesBusy}
         busy={chatSending}
+        addProjectButtonRef={addProjectButtonRef}
         onProject={setActiveProject}
         onChat={navigateChat}
         onCreated={c => {
@@ -2601,6 +2603,25 @@ function App() {
                     onSubmit={answerQuestion}
                     onCancel={() => answerQuestion({})}
                   />
+                )}
+                {activeProject === 'nexus-system' && (
+                  <section className="routing-offer" aria-label={loc('Системный проект')}>
+                    <p>
+                      {loc(
+                        'Это служебный чат Nexus. Для правок откройте проект с папкой репозитория и выберите «Выполнение · с разрешениями».'
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={chatSending || filesBusy}
+                      onClick={() => {
+                        setNavCollapsed(false);
+                        addProjectButtonRef.current?.click();
+                      }}
+                    >
+                      {loc('Добавить проект')}
+                    </button>
+                  </section>
                 )}
                 {mcpOffer?.chatId === activeChat && (
                   <section className="routing-offer" aria-label={loc('Подключение для задачи')}>

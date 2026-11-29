@@ -1321,6 +1321,10 @@ export default {
   'Импорт проектов из Claude Code и Codex': 'Import projects from Claude Code and Codex',
   'Добавить проект': 'Add project',
   'Свернуть или развернуть проект': 'Collapse or expand project',
+  'Это служебный чат Nexus. Для правок откройте проект с папкой репозитория и выберите «Выполнение · с разрешениями».':
+    'This is the Nexus settings chat. To make changes, open the project with the repository folder and select “Execution · with permissions.”',
+  'Codex не смог запустить команду: служба песочницы Windows недоступна. Проверьте состояние песочницы в приложении Codex. Перед повтором проверьте изменения в проекте.':
+    'Codex could not start a command because the Windows sandbox service is unavailable. Check the sandbox status in the Codex app and review project changes before retrying.',
   'Системный проект': 'System project',
   'Новый чат в проекте': 'New chat in project',
   'Новый чат в проекте ': 'New chat in project ',
