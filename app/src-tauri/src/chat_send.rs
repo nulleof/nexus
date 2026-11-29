@@ -248,6 +248,8 @@ pub(crate) async fn chat_send(
                 model: "default".into(),
                 is_default: true,
                 images: a.supports_images,
+                codex_efforts: vec![],
+                codex_default_effort: None,
             })
     });
     let reasoning_mode = reasoning_mode.unwrap_or_else(|| "auto".into());

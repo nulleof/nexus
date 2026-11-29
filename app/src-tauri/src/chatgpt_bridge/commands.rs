@@ -157,6 +157,7 @@ pub fn apply(state: &mut Bridge, root: &Path, row: Envelope) -> Result<(), Strin
                 provider_goal_status: None,
                 model: None,
                 effort: None,
+                attempt_settings: Vec::new(),
                 tokens: None,
                 error: None,
             });

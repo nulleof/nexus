@@ -23,6 +23,8 @@ pub struct Bridge {
     #[serde(default)]
     pub conversations: Vec<ConversationRecord>,
     pub account_id: String,
+    #[serde(default)]
+    pub reasoning_mode: Option<String>,
     pub run_minutes: u64,
     pub max_workers: usize,
     pub max_iterations: usize,
@@ -43,6 +45,7 @@ impl Bridge {
             active_conversation: None,
             conversations: Vec::new(),
             account_id: "default".into(),
+            reasoning_mode: None,
             run_minutes: 60,
             max_workers: 1,
             max_iterations: 5,
@@ -214,8 +217,17 @@ pub struct Task {
     pub provider_goal_status: Option<String>,
     pub model: Option<String>,
     pub effort: Option<String>,
+    #[serde(default)]
+    pub attempt_settings: Vec<AttemptSettings>,
     pub tokens: Option<u64>,
     pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AttemptSettings {
+    pub attempt: u8,
+    pub model: String,
+    pub effort: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]

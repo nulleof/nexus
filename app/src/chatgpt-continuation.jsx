@@ -3,40 +3,55 @@ import {loc} from './i18n.js';
 
 export function ProjectBinding({state, primaryUrl, onBound, call, perform, busy}) {
   const [url, setUrl] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
-  if (state.native_project) {
-    return (
-      <div className="orc-actions">
-        <button onClick={() => perform(() => call('orc_open_project'), false)}>
-          {loc('Открыть проект ChatGPT')}
-        </button>
-        <code title={state.native_project.url}>{state.native_project.key}</code>
-      </div>
-    );
+  const [confirmation, setConfirmation] = useState(null);
+  const bound = state.native_project;
+  const projectUrl = bound?.url || url;
+  const confirmed = confirmation?.projectUrl === projectUrl && confirmation?.primaryUrl === primaryUrl;
+  const open = (
+    <button onClick={() => perform(() => call('orc_open_project'), false)}>
+      {loc('Открыть проект ChatGPT')}
+    </button>
+  );
+  if (bound && state.conversation) {
+    return <div className="orc-actions">{open}</div>;
   }
   return (
-    <details>
-      <summary>{loc('Привязать существующий проект ChatGPT')}</summary>
-      <label>
-        {loc('Ссылка на проект ChatGPT')}
-        <input type="url" value={url} onChange={event => setUrl(event.target.value)} />
-      </label>
-      <label className="orc-check">
-        <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-        {loc('Я проверил проект и основной разговор в ChatGPT')}
-      </label>
-      <button
-        disabled={busy || !url.trim() || !primaryUrl.trim() || !confirmed}
-        onClick={() =>
-          perform(async () => {
-            const result = await call('orc_bind_project', {projectUrl: url, primaryUrl, confirmed});
-            onBound(result.conversation);
-          })
-        }
-      >
-        {loc('Сохранить привязку проекта')}
-      </button>
-    </details>
+    <>
+      {bound && <div className="orc-actions">{open}</div>}
+      <details key={bound ? 'attach' : 'bind'}>
+        <summary>
+          {bound ? loc('Добавить основной разговор ChatGPT') : loc('Привязать существующий проект ChatGPT')}
+        </summary>
+        {!bound && (
+          <label>
+            {loc('Ссылка на проект ChatGPT')}
+            <input type="url" value={url} onChange={event => setUrl(event.target.value)} />
+          </label>
+        )}
+        <label className="orc-check">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={event => setConfirmation(event.target.checked ? {projectUrl, primaryUrl} : null)}
+          />
+          {primaryUrl.trim()
+            ? loc('Я проверил проект и основной разговор в ChatGPT')
+            : loc('Я проверил проект в ChatGPT')}
+        </label>
+        <button
+          disabled={busy || !projectUrl.trim() || (bound && !primaryUrl.trim()) || !confirmed}
+          onClick={() =>
+            perform(async () => {
+              const result = await call('orc_bind_project', {projectUrl, primaryUrl, confirmed});
+              setConfirmation(null);
+              onBound(result.conversation || '');
+            })
+          }
+        >
+          {loc('Сохранить привязку проекта')}
+        </button>
+      </details>
+    </>
   );
 }
 

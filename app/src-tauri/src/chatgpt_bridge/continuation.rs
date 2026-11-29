@@ -84,6 +84,7 @@ pub fn select_strategy(project: bool, autonomous: &[Strategy]) -> Strategy {
 pub struct Capabilities {
     pub strategy: Strategy,
     pub autonomous: bool,
+    pub blocked_reason: Option<&'static str>,
 }
 
 impl Bridge {
@@ -92,6 +93,7 @@ impl Bridge {
         Capabilities {
             strategy: select_strategy(self.native_project.is_some(), &[]),
             autonomous: false,
+            blocked_reason: Some("NATIVE_PROJECT_TRANSPORT_UNAVAILABLE"),
         }
     }
 }
@@ -165,25 +167,46 @@ fn membership(project: &NativeProject, url: &str, confirmed: bool) -> Result<Ver
 }
 
 pub fn bind(state: &mut Bridge, url: &str, primary: &str, confirmed: bool, now: u64) -> Result<(), String> {
+    if !confirmed {
+        return Err("Confirm the native ChatGPT project before binding it".into());
+    }
     let (key, url) = project_link(url)?;
-    let primary = conversation(primary)?;
+    let primary = if primary.trim().is_empty() {
+        state.conversation.clone()
+    } else {
+        Some(conversation(primary)?)
+    };
     let project = NativeProject {
         key,
         url,
         verification: Verification::UserConfirmed,
         confirmed_at: now,
     };
-    let proof = membership(&project, &primary, confirmed)?;
+    let proof = primary
+        .as_deref()
+        .map(|primary| membership(&project, primary, confirmed))
+        .transpose()?
+        .unwrap_or(Verification::Unverified);
     if let Some(existing) = &state.native_project {
-        if existing.key == project.key
-            && state
-                .conversation
-                .as_ref()
-                .is_some_and(|url| same_chat(url, &primary))
-        {
-            return Ok(());
+        if existing.key != project.key {
+            return Err("This local project already has a different permanent ChatGPT binding".into());
         }
-        return Err("This local project already has a different permanent ChatGPT binding".into());
+        if let Some(current) = &state.conversation {
+            if primary.as_deref().is_some_and(|primary| same_chat(current, primary)) {
+                return Ok(());
+            }
+            return Err("The primary discussion conversation is already recorded".into());
+        }
+        let Some(primary) = primary else { return Ok(()) };
+        let record = state
+            .conversations
+            .iter_mut()
+            .find(|row| row.purpose == "PRODUCT_DISCUSSION" && row.project_key == existing.key)
+            .ok_or("The product discussion record is missing")?;
+        record.native_url = Some(primary.clone());
+        record.membership = proof;
+        state.conversation = Some(primary);
+        return Ok(());
     }
     if state
         .goals
@@ -195,7 +218,7 @@ pub fn bind(state: &mut Bridge, url: &str, primary: &str, confirmed: bool, now: 
     if state
         .conversation
         .as_ref()
-        .is_some_and(|url| !same_chat(url, &primary))
+        .is_some_and(|url| !primary.as_deref().is_some_and(|primary| same_chat(url, primary)))
         && (!state.goals.is_empty() || !state.deliveries.is_empty())
     {
         return Err("Use the existing primary discussion conversation when migrating this project".into());
@@ -206,7 +229,7 @@ pub fn bind(state: &mut Bridge, url: &str, primary: &str, confirmed: bool, now: 
     );
     state.conversations.push(ConversationRecord {
         id: id.clone(),
-        native_url: Some(primary.clone()),
+        native_url: primary.clone(),
         project_key: project.key.clone(),
         previous_id: None,
         goal_id: None,
@@ -223,7 +246,7 @@ pub fn bind(state: &mut Bridge, url: &str, primary: &str, confirmed: bool, now: 
         at: now,
         imported: vec![],
     });
-    state.conversation = Some(primary);
+    state.conversation = primary;
     state.active_conversation = Some(id);
     state.native_project = Some(project);
     Ok(())

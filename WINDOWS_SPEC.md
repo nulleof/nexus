@@ -1,6 +1,6 @@
 # Nexus for Windows — Product and Technical Specification
 
-**Version:** 1.1<br>
+**Version:** 1.2<br>
 **Product:** Nexus for Windows<br>
 **Platform:** Windows 11 x64<br>
 **Upstream:** https://github.com/chromealex/nexus<br>
@@ -16,11 +16,11 @@ The Nexus fork adds a local-first Windows build for connecting ChatGPT and Codex
 
 The human acts as Product Owner.
 
-ChatGPT acts as Product Director, Orchestrator, and independent Acceptance Reviewer.
+ChatGPT Chat acts as Product Director and independent Acceptance Reviewer.
 
 Codex acts as one or more implementation and verification workers.
 
-Nexus provides deterministic communication, file exchange, execution monitoring, task routing, persistence, and recovery.
+Nexus orchestrates session lifecycle, communication, file exchange, execution monitoring, task and model routing, persistence, and recovery.
 
 The primary product outcome is eliminating manual coordination between ChatGPT and Codex.
 
@@ -33,10 +33,10 @@ The human should be able to discuss a product, agree on acceptance criteria, aut
 3. Deliver a native Windows desktop application.
 4. Use Codex as the only execution provider in the Windows build and ChatGPT for project coordination.
 5. Use the actual native ChatGPT Chat product, not ChatGPT Work.
-6. Support binding an existing native ChatGPT Project and its primary discussion conversation. Keep the existing single-conversation strategy available.
-7. ChatGPT reasoning effort: Extra High.
-8. Codex model: GPT-6.2 Sol.
-9. Codex reasoning effort: High.
+6. An existing native ChatGPT Project is the primary binding. A native ChatGPT conversation link is optional. Use a durable logical conversation across physical chats inside the project.
+7. Prefer ChatGPT Extra High. Verify availability and effective settings through the native surface where supported.
+8. Reuse Nexus's Codex model router. Default to Auto when configured and preserve explicit model choices and routing preferences.
+9. Select Codex reasoning independently. Record the confirmed model and reasoning effort for each execution.
 10. Support one or multiple Codex workers.
 11. Support bidirectional message and file exchange.
 12. Monitor execution without additional LLM inference.
@@ -61,7 +61,7 @@ The user selects:
 
 - Project name.
 - Local repository directory or directories.
-- Existing native ChatGPT Project and its primary discussion conversation, or an existing ChatGPT conversation for the single-conversation strategy.
+- Existing native ChatGPT Project and, optionally, a conversation inside it.
 - Codex account.
 - Codex worker configuration.
 - Authorized filesystem scope.
@@ -77,7 +77,7 @@ Once configured, project bindings persist across application restarts.
 
 ## 3.2 Daily workflow
 
-The user opens the project and communicates with its primary ChatGPT conversation. Review rounds may use separate native conversations inside the same confirmed ChatGPT Project.
+The user opens the project and discusses it with native ChatGPT Chat in the Nexus composer. Discussion is the default. The logical timeline spans discussion, execution, evidence and review across successive native conversations. Each physical conversation must belong to the bound ChatGPT Project.
 
 ChatGPT can request project files and inspect available evidence.
 
@@ -250,7 +250,7 @@ Before extensive Windows porting or orchestration implementation, verify the act
 
 Required capabilities:
 
-- Bind and open a specific existing native ChatGPT Project and its primary conversation.
+- Bind and open a specific existing native ChatGPT Project without requiring a conversation.
 - Preserve its native project context.
 - Receive orchestrator commands.
 - Deliver messages to that conversation.
@@ -297,7 +297,7 @@ If complete native Chat automation is unavailable:
 
 - Identify the exact missing capability.
 - Implement the supported transport capabilities.
-- Provide an assisted transport fallback.
+- Keep assisted transfers available as diagnostic utilities.
 - Keep pending messages and artifacts durable.
 - Mark the autonomous integration gates as BLOCKED.
 - Do not substitute Work or a separate API conversation.
@@ -379,13 +379,7 @@ Required functionality:
 - Rate-limit information when available.
 - Thread recovery.
 
-Use the actual model catalog to resolve the requested GPT-6.2 Sol model.
-
-Use High reasoning effort.
-
-Do not guess model identifiers.
-
-Do not silently select another model when the requested model is unavailable.
+Use the actual Codex model catalog and Nexus policy for each implementation and correction. Automatic routing may select a compatible available fallback. Explicit model or reasoning settings must be honored or rejected with a specific error.
 
 Use native Codex Goals where supported.
 
@@ -1437,7 +1431,7 @@ G03 — Existing Nexus project and worker functionality remains operational.
 
 G04 — Official Codex authentication works.
 
-G05 — GPT-6.2 Sol and High reasoning effort are verified.
+G05 — Automatic routing and manual overrides are verified, with the effective model and reasoning effort recorded.
 
 G06 — Existing native ChatGPT project conversation is bound.
 

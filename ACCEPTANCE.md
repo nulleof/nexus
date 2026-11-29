@@ -1,5 +1,43 @@
 # Acceptance
 
+## ChatGPT-first requirements for Windows 0.25.5
+
+**Overall: BLOCKED.** Full acceptance requires real ChatGPT Chat and Codex sessions with zero manual transfers. The [transport gate](BLOCKERS.md) prevents Nexus from submitting and receiving a completed turn in a specific native ChatGPT Project. Local tests and assisted fixtures cover the worker and recovery components only.
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| A1 Save the project without a conversation link | PASS | The bridge test `project_link_is_sufficient_to_save_identity_and_attach_conversation_later` round-trips persisted state and retains the same logical ID when a conversation is later attached. This is a local binding check. |
+| A2–A4 Start native Chat in the bound project and keep discussion read-only | BLOCKED | The primary composer requires the native transport. The Windows draft guard rejects the automatic send, retains the draft, and starts no Codex chat for a blocked bound project. |
+| A5–A7 Authorize the agreed scope and automatically dispatch the native handoff | BLOCKED | The available handoff is a manually imported response. A local approval and fixture message cannot establish end-to-end acceptance. |
+| A8–A9 Observe an automatic worker and completed implementation | BLOCKED | The native handoff cannot start the requested run. Existing standalone Codex execution is covered independently. |
+| A10–A13 Deliver results, obtain an independent review, correct and reach acceptance | BLOCKED | No supported native Chat return channel or completed-response reader was established. |
+| B1–B4 Force a new conversation, deliver the context and evidence and initiate review | BLOCKED | No exposed integration can create the conversation inside the bound native project and submit the review turn. The existing reviewed fixture only proves local capsule construction. |
+| B5–B10 Verify continuity, correction, acceptance, membership and a unified timeline | BLOCKED | The project transport and native completed responses are required to exercise all six checks. |
+| C1 Restart during implementation | PASS | The local recovery test `restart_preserves_review_and_marks_unconfirmed_effects` preserves the known turn ID and marks the interrupted run for reconciliation without redispatching it. Native end-to-end recovery is blocked. |
+| C2 Restart during review | PASS | Local capsules round-trip and reproduce the exact reservation. A prepared delivery with unknown receipt becomes `UNCERTAIN`. Native review recovery is blocked. |
+| C3 Missing prior native Chat conversation | BLOCKED | Nexus keeps the project and capsule, but automatic creation of a new native conversation in that project is unavailable. |
+| C4 Expired native authentication | BLOCKED | The native connection and its authentication state are unavailable to Nexus. |
+| C5 Missing evidence | PASS | Local path tests reject a missing file and the assisted protocol rejects missing artifact references before dispatch. Native artifact exchange is blocked. |
+| C6 Unsupported integration capabilities | PASS | The capability command reports `autonomous: false` and `NATIVE_PROJECT_TRANSPORT_UNAVAILABLE`. The composer test verifies that no Codex chat is created as a substitute. |
+| C7 Unauthorized scope expansion | FAIL | The assisted path gates work on an approved contract and constrains its repository root. The permitted change scope inside that root is free text in the worker prompt. The bridge lacks an independent check that can reject every materially expanded correction. |
+| C8 Duplicate handoffs | PASS | The local review test imports the same response twice and records one correction. Native response deduplication remains blocked. |
+| C9 Interrupted sessions | PASS | The local recovery test retains the known turn and does not repeat an uncertain execution. Native Chat interruption remains blocked. |
+| C10 Incorrect project binding | PASS | Local tests reject a different project-qualified ChatGPT link and a spoofed domain. Provider membership verification is blocked. |
+| D1–D2 Auto for implementation and correction | PASS | The isolated Windows fixture completed both real Codex turns. Auto selected `gpt-6.2-sol` with `medium` effort for each. The correction request came from a fixture review. |
+| D3 Preserve existing routing | PASS | The frontend routing regression tests pass. The background worker reuses the server-side complexity, tier, and Codex selection policy on the configured account. |
+| D4–D5 Explicit overrides and unavailable model fallback | PASS | `worker_routes_supported_effort_and_preserves_manual_choices` verifies compatible Auto fallback, and rejects unavailable explicit models and unsupported manual effort. These are local cases. |
+| D6–D7 Effective settings and restart | PASS | App Server confirmed both settings. The restarted executable recovered both turn records, the confirmed settings and the existing thread. The WebView displayed the restored review history. |
+| D8–D9 No fixed model and no manual selection required | PASS | Worker routing defaults to Auto using the live catalog. Codex CLI compatibility no longer requires a specific model or depth. |
+| Native Chat Extra High | BLOCKED | The native model picker documents Extra High where available. No supported connector verified the effective setting for a native turn on this account. |
+| Windows x64 NSIS package | PASS | The standard `scripts/build-windows.ps1` command produced the unsigned `NEXUS_0.25.5_x64-setup.exe`. SHA-256 `C2D0739FA6CF68B9CDB124B902BCEEAA475247D9C004C2AC60E70A2EA9572F81`. |
+| Automated regression suite | PASS | 38 JavaScript test files, 132 Rust tests, frontend formatting and the production frontend build passed. |
+
+The 0.25.5 Windows executable opened a real WebView2 window and saved a project-only link in an isolated profile. The separate official Codex App Server catalog probe returned a ChatGPT account and ten catalog entries. It was a read-only probe of the Codex catalog.
+
+The first packaged smoke launch hit a workspace-routing discovery timeout before a Codex turn. A new isolated profile with a Git working directory at launch progressed through both turns on `01a2274d-cc38-7cc1-aeef-73966b5cd879`. Turn `01a2274d-d080-72c0-aa4f-3273610f36ff` produced the planned multiplication failure. Turn `01a2274e-cfd8-7031-ab66-8c48eb273c5d` corrected it. The host fixture runner observed the first failure and both final passes. The fixture recorded commit `2e57523`, staged five evidence files and imported deterministic review decisions. Restart restored both reviews and their worker settings with no duplicate deliveries. The smoke test used artificial ChatGPT project links and did not exercise NSIS installation, ChatGPT Chat, or live manual model overrides.
+
+## Historical Windows diagnostics
+
 The Windows ChatGPT coordination workflow is **PARTIALLY DELIVERED**. Full acceptance requires independent native Chat review and unattended continuation. See [BLOCKERS.md](BLOCKERS.md).
 
 | Gate | Status | Evidence |

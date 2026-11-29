@@ -13,6 +13,7 @@ const initialSettings = {
   conversation: '',
   extra_high_attested: false,
   account_id: 'default',
+  reasoning_mode: 'auto',
   max_workers: 1,
   max_iterations: 5,
   run_minutes: 60,
@@ -42,6 +43,7 @@ export const windowsCodexOnly = /Windows/i.test(globalThis.navigator?.userAgent 
 export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onChats}) {
   const dialog = useRef(null);
   const [state, setState] = useState(null);
+  const [capabilities, setCapabilities] = useState(null);
   const [settings, setSettings] = useState(initialSettings);
   const [input, setInput] = useState('');
   const [sourceConfirmed, setSourceConfirmed] = useState(false);
@@ -101,6 +103,9 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
         Object.fromEntries(Object.keys(initialSettings).map(key => [key, next[key] ?? initialSettings[key]]))
       );
     });
+    invoke('orc_continuation_capabilities', {projectId})
+      .then(next => alive && setCapabilities(next))
+      .catch(e => alive && setError(String(e)));
     function listenMap(event, set, value) {
       return listen(event, ({payload}) => {
         if (alive) set(old => ({...old, [payload.chatId]: value(payload)}));
@@ -193,6 +198,13 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
         </button>
       </div>
       {!available && <p>{loc('Создайте или выберите локальный проект на боковой панели.')}</p>}
+      {available && capabilities?.blocked_reason === 'NATIVE_PROJECT_TRANSPORT_UNAVAILABLE' && (
+        <p role="status">
+          {loc(
+            'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.'
+          )}
+        </p>
+      )}
       {error && (
         <p role="alert" className="orc-error">
           {error}
@@ -202,7 +214,7 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
         <div className="orc-grid">
           <section>
             <h3>{loc('Привязка ChatGPT')}</h3>
-            {field('conversation', loc('Ссылка на существующий разговор'), 'url')}
+            {field('conversation', loc('Ссылка на разговор ChatGPT (необязательно для проекта)'), 'url')}
             <ProjectBinding
               state={state}
               primaryUrl={settings.conversation}
@@ -235,13 +247,28 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
                   ))}
               </CustomSelect>
             </label>
+            <label>
+              {loc('Глубина рассуждений агента')}
+              <CustomSelect
+                value={settings.reasoning_mode}
+                onChange={reasoning_mode => setSettings(old => ({...old, reasoning_mode}))}
+              >
+                <option value="auto">{loc('Авто')}</option>
+                <option value="fast">{loc('Быстро')}</option>
+                <option value="normal">{loc('Обычно')}</option>
+                <option value="deep">{loc('Глубоко')}</option>
+              </CustomSelect>
+            </label>
             <div className="orc-limits">
               {field('max_workers', loc('Параллельные агенты'), 'number', 1, 8)}
               {field('max_iterations', loc('Раунды проверки'), 'number', 1, 20)}
               {field('run_minutes', loc('Лимит времени, мин'), 'number', 1, 1440)}
             </div>
             <div className="orc-actions">
-              <button disabled={busy || !settings.conversation} onClick={saveSettings}>
+              <button
+                disabled={busy || (!settings.conversation && !state.native_project)}
+                onClick={saveSettings}
+              >
                 {loc('Сохранить')}
               </button>
               <button
@@ -257,7 +284,7 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
                 {loc('Открыть ChatGPT')}
               </button>
             </div>
-            {accountResult && <p>{accountResult} · High</p>}
+            {accountResult && <p>{accountResult}</p>}
             <p className="orc-hint">
               {loc('ID проекта')} <code>{projectId}</code>
             </p>
@@ -438,6 +465,13 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
                         tokens
                       </p>
                     )}
+                    {task.attempt_settings
+                      ?.filter(row => !task.model || row.attempt !== task.attempts)
+                      .map(row => (
+                        <p className="orc-hint" key={row.attempt}>
+                          #{row.attempt} · {row.model} · {row.effort}
+                        </p>
+                      ))}
                     {task.turn_id && <code>{task.turn_id}</code>}
                     {task.error && <p role="status">{task.error}</p>}
                     {task.state === 'RUNNING' && (

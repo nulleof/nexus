@@ -1257,6 +1257,24 @@ function App() {
       return;
     }
     if (sendingRef.current || filesBusy || modelSaving || (!input.trim() && !draftFiles.length)) return;
+    if (windowsCodexOnly && !activeChat && projects.some(p => p.id === activeProject && !p.system)) {
+      try {
+        const capabilities = await invoke('orc_continuation_capabilities', {projectId: activeProject});
+        if (viewRef.current.project !== activeProject || viewRef.current.chat || sendingRef.current) return;
+        if (capabilities.strategy === 'ASSISTED_PROJECT' && !capabilities.autonomous) {
+          setProjectError(
+            loc(
+              'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.'
+            )
+          );
+          return;
+        }
+      } catch (error) {
+        if (viewRef.current.project === activeProject && !viewRef.current.chat)
+          setProjectError(String(error));
+        return;
+      }
+    }
     const mentioned =
       modelChoice === 'auto'
         ? modelChoices.find(

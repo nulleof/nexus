@@ -106,6 +106,33 @@ fn project_binding_is_confirmed_and_normalizes_project_slug() {
 }
 
 #[test]
+fn project_link_is_sufficient_to_save_identity_and_attach_conversation_later() {
+    use super::continuation::*;
+    let mut state = Bridge::new("calculator".into());
+    bind(&mut state, PROJECT_URL, "", true, 100).unwrap();
+    let primary = state.active_conversation.clone().unwrap();
+    assert!(state.conversation.is_none());
+    assert!(state.conversations[0].native_url.is_none());
+    assert!(!state.continuation_capabilities().autonomous);
+    assert_eq!(
+        state.continuation_capabilities().blocked_reason,
+        Some("NATIVE_PROJECT_TRANSPORT_UNAVAILABLE")
+    );
+
+    let mut restored: Bridge = serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+    let cross_project = "https://chatgpt.com/g/g-p-other-project/c/discussion-fixture";
+    assert!(bind(&mut restored, PROJECT_URL, cross_project, true, 120).is_err());
+    assert!(restored.conversation.is_none());
+    let discussion = "https://chatgpt.com/g/g-p-project-fixture/c/discussion-fixture";
+    bind(&mut restored, PROJECT_URL, discussion, true, 140).unwrap();
+    bind(&mut restored, PROJECT_URL, "", true, 150).unwrap();
+    assert_eq!(restored.active_conversation.as_deref(), Some(primary.as_str()));
+    assert_eq!(restored.conversations.len(), 1);
+    assert_eq!(restored.conversations[0].native_url.as_deref(), Some(discussion));
+    assert_eq!(restored.native_project.unwrap().confirmed_at, 100);
+}
+
+#[test]
 fn queued_capsule_is_exact_deterministic_and_survives_a_restart() {
     let mut state = project_pending();
     let id = state.active_conversation.clone().unwrap();

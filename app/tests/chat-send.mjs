@@ -161,6 +161,33 @@ console.log(
 
 {
   const f = fixture();
+  f.ctx.windowsCodexOnly = true;
+  f.ctx.projects = [{id: 'project'}];
+  const invoke = f.ctx.invoke;
+  f.ctx.invoke = async (name, args) => {
+    if (name === 'orc_continuation_capabilities') {
+      assert.equal(args.projectId, 'project');
+      return {strategy: 'ASSISTED_PROJECT', autonomous: false};
+    }
+    return invoke(name, args);
+  };
+  vm.runInContext(
+    sliceBetween(
+      source,
+      'async function submitChat(override,continueMessageId){',
+      'async function offerMcp('
+    ),
+    f.ctx
+  );
+  await f.ctx.submitChat();
+  assert.equal(f.state.draft, 'Hello');
+  assert.equal(f.calls.length, 0);
+  assert.match(f.state.error, /заблокирована/);
+  console.log('Bound Windows project: blocked transport keeps the draft and starts no Codex chat.');
+}
+
+{
+  const f = fixture();
   const sending = f.ctx.sendChat();
   await f.ctx.stopChat();
   await f.ctx.stopChat();

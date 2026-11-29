@@ -1,19 +1,21 @@
 # Nexus
 
-This is a fork of [Nexus by chromealex](https://github.com/chromealex/nexus). It adds a specialized Windows 11 x64 build with Codex as its only execution provider. The Windows build can connect a native ChatGPT project or conversation to local Codex workers using the Nexus project, chat, account and worktree interface. Files, goals, evidence and delivery history are stored locally.
+This is a fork of [Nexus by chromealex](https://github.com/chromealex/nexus). The Windows 11 x64 build uses Codex for repository work. The target product uses ChatGPT Chat for discussion and acceptance, with Nexus coordinating execution across chats in the same ChatGPT Project.
 
-## Install and bind a project
+**Autonomous ChatGPT Chat orchestration is blocked.** The available integrations do not let Nexus submit a turn and retrieve its completed response in a specific native ChatGPT Project. See the [transport capability matrix](BLOCKERS.md) and [acceptance results](ACCEPTANCE.md).
 
-1. Run the unsigned `NEXUS_0.25.4_x64-setup.exe` installer and launch **NEXUS** from the Start menu. The installer registers NEXUS as a separate app from the development build. The Windows build requires WebView2 and Git for Windows. If Codex CLI is absent, install the official Windows Node.js LTS distribution with npm (Node.js 22 or later).
-2. Open **Agents and connections** and choose the primary action on **OpenAI Codex**. Nexus reuses a compatible CLI and its current official sign-in when available. Otherwise it installs the official npm package in the current user's local app data and prompts for the official sign-in. The app checks the signed-in model catalog for GPT-6.2 Sol and High.
+## Install and use the diagnostic bridge
+
+1. Run the unsigned Windows x64 installer and launch **NEXUS** from the Start menu. The installer registers NEXUS as a separate app from the development build. The Windows build requires WebView2 and Git for Windows. If Codex CLI is absent, install the official Windows Node.js LTS distribution with npm (Node.js 22 or later).
+2. Open **Agents and connections** and choose the primary action on **OpenAI Codex**. Nexus reuses a compatible CLI and its current official sign-in when available. Otherwise it installs the official npm package in the current user's local app data and prompts for the official sign-in. The app checks the Codex App Server and its model catalog.
 3. Create a project in the sidebar and select the root of a local Git repository.
-4. Open **ChatGPT** in the Nexus header. Enter the primary discussion conversation URL. Expand **Bind existing ChatGPT project**, enter the copied project URL and confirm that the primary conversation appears inside it. Save the project binding. For single-conversation mode, save only the conversation using **Save**.
+4. Open **ChatGPT** in the Nexus header. Under **Bind existing ChatGPT project**, enter the project link, confirm it in ChatGPT, and save. The conversation link is optional for binding. If you use manual handoffs, you can add the primary discussion conversation later after checking its membership. To use the legacy single-conversation diagnostics, save just the conversation with **Save**.
 5. Create a worker or bind an existing Nexus worker chat. A separate Git worktree is available when creating a worker. Give ChatGPT the project and worker IDs and use the [initialization instructions](prompts/PROJECT_INIT.md).
 6. Import the completed `CREATE_GOAL` JSON and approve the displayed contract once. Import `ASSIGN_TASK` and any downloaded ChatGPT files it references. Nexus dispatches the task and shows live progress.
 7. For a project review, choose **Copy request and open ChatGPT**. Start or branch a review conversation inside the opened project, select **Extra High** if available, paste the prepared message and attach the staged files using **Open attachment folder**. Send the message. For single-conversation mode, use the original outbox workflow in the saved conversation.
 8. Paste the review conversation link and ChatGPT's complete structured reply into the same pending review card. Confirm project membership and record any effort or attachment checks you made. Choose **Import review and continue**. Nexus validates the reply and dispatches any in-scope correction to the existing worker. Open **Project conversation history** to see earlier review links.
 
-Native Chat handoffs require user action. The review loop uses the same Codex thread for corrections. See the [native Chat capability matrix](BLOCKERS.md).
+These diagnostics require user action for each native Chat handoff. Corrections reuse the same Codex thread. Each task runs the local Codex model policy against the configured account's catalog and displays the settings confirmed by that thread. To pin a worker model, select it in its Nexus chat. The bridge's reasoning preference is independent and defaults to Auto.
 
 Each local project uses one Git repository root and its bound worktrees. Final technical verification and commits inside the connected repository are owner-controlled.
 

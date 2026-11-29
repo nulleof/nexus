@@ -363,6 +363,8 @@ pub fn choices() -> Result<Vec<chat_models::Choice>, String> {
                 model: m,
                 is_default: false,
                 images: Some(false),
+                codex_efforts: vec![],
+                codex_default_effort: None,
             })
         })
         .collect())

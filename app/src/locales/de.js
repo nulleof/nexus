@@ -1,5 +1,10 @@
 // German interface strings. Keys are the Russian source strings.
 export default {
+  'Ссылка на разговор ChatGPT (необязательно для проекта)': 'ChatGPT-Chatlink (für Projekte optional)',
+  'Добавить основной разговор ChatGPT': 'Hauptchat in ChatGPT hinzufügen',
+  'Я проверил проект в ChatGPT': 'Ich habe das Projekt in ChatGPT geprüft',
+  'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.':
+    'Die Automatisierung ist blockiert. Nexus hat keine Verbindung zum Senden und Empfangen von Nachrichten in diesem ChatGPT-Projekt.',
   'Я отправил подготовленные вложения в этот разговор':
     'Ich habe die vorbereiteten Anhänge in diesem Chat gesendet',
   'Открыть проект ChatGPT': 'ChatGPT-Projekt öffnen',

@@ -46,7 +46,7 @@ impl WorkerTurn {
         Ok(())
     }
 
-    pub fn record_thread(&self, thread: &str, model: &str) -> Result<(), String> {
+    pub fn record_thread(&self, thread: &str, model: &str, effort: &str) -> Result<(), String> {
         self.update(|task, workers| {
             let worker = workers
                 .iter_mut()
@@ -57,7 +57,12 @@ impl WorkerTurn {
             }
             worker.thread = Some(thread.into());
             task.model = Some(model.into());
-            task.effort = Some("high".into());
+            task.effort = Some(effort.into());
+            task.attempt_settings.push(AttemptSettings {
+                attempt: task.attempts,
+                model: model.into(),
+                effort: effort.into(),
+            });
             Ok(())
         })
     }
@@ -117,7 +122,14 @@ struct Work {
     timeout: Duration,
 }
 
-fn reserve(state: &mut Bridge) -> Result<Option<Work>, String> {
+struct Routing {
+    model_choice: String,
+    tier: &'static str,
+    effort: &'static str,
+    auto_effort: bool,
+}
+
+fn reserve(state: &mut Bridge) -> Result<Option<(Work, Routing)>, String> {
     state.recover();
     let Some(goal) = state.goals.last_mut() else {
         return Ok(None);
@@ -182,6 +194,24 @@ fn reserve(state: &mut Bridge) -> Result<Option<Work>, String> {
     }
     let config = super::account_config(&state.account_id)?;
     let task = &mut goal.tasks[index];
+    let db = crate::load_project_store()?;
+    let chat = db.chats.iter()
+        .find(|chat| chat.id == worker.id && chat.project_id == state.project_id && !chat.archived && chat.deleted_at.is_none())
+        .ok_or("The worker chat is no longer active in this project")?;
+    let project = db.projects.iter().find(|project| project.id == state.project_id)
+        .ok_or("The worker project is no longer available")?;
+    let current_workspace = crate::chat_worktree::chat_workspace(chat, project)?;
+    if validate_workspace(std::path::Path::new(&current_workspace))? != workspace {
+        return Err("The worker workspace no longer matches its project binding".into());
+    }
+    let weight = crate::adaptive::complexity(&task.spec.prompt);
+    let strategy = match chat.routing_priority.as_deref() {
+        Some("quality") => "quality",
+        Some("budget" | "speed") => "economy",
+        _ => "balanced",
+    };
+    let mode = state.reasoning_mode.as_deref().unwrap_or("auto");
+    let effort = crate::chat_continuation::effort(mode, weight)?;
     let attachments = task
         .input_artifacts
         .iter()
@@ -202,15 +232,23 @@ fn reserve(state: &mut Bridge) -> Result<Option<Work>, String> {
     task.state = TaskState::Running;
     goal.state = GoalState::Implementing;
     live.insert(task.run_id.clone(), workspace);
-    Ok(Some(Work {
-        project: state.project_id.clone(),
-        goal: goal.id.clone(),
-        worker,
-        task: task.clone(),
-        config,
-        prompt,
-        timeout: Duration::from_secs(deadline.saturating_sub(unix_seconds()).max(1)),
-    }))
+    Ok(Some((
+        Work {
+            project: state.project_id.clone(),
+            goal: goal.id.clone(),
+            worker,
+            task: task.clone(),
+            config,
+            prompt,
+            timeout: Duration::from_secs(deadline.saturating_sub(unix_seconds()).max(1)),
+        },
+        Routing {
+            model_choice: chat.model_choice.clone().unwrap_or_else(|| "auto".into()),
+            tier: crate::adaptive::tier_for(weight, strategy),
+            effort,
+            auto_effort: mode == "auto",
+        },
+    )))
 }
 
 pub fn schedule(app: &AppHandle, project: &str) {
@@ -218,12 +256,12 @@ pub fn schedule(app: &AppHandle, project: &str) {
         let mut registered = None;
         let work = transaction(project, |state| {
             let work = reserve(state)?;
-            if let Some(work) = &work {
+            if let Some((work, _)) = &work {
                 registered = Some(work.task.run_id.clone());
             }
             Ok(work)
         });
-        let work = match work {
+        let (work, routing) = match work {
             Ok(Some(work)) => work,
             Ok(None) => break,
             Err(error) => {
@@ -243,7 +281,7 @@ pub fn schedule(app: &AppHandle, project: &str) {
         };
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            let result = run(&app, &work).await;
+            let result = run(&app, &work, &routing).await;
             if let Err(error) = finish(&work, result) {
                 let _ = app.emit(
                     "chatgpt-bridge-error",
@@ -266,7 +304,7 @@ pub fn schedule(app: &AppHandle, project: &str) {
     notify(app, project);
 }
 
-async fn run(app: &AppHandle, work: &Work) -> Result<String, String> {
+async fn run(app: &AppHandle, work: &Work, routing: &Routing) -> Result<String, String> {
     let handle = chat_runs::begin(&work.worker.id, work.task.run_id.clone())?;
     let workspace = work.worker.workspace.to_string_lossy();
     let scope = WorkerTurn {
@@ -279,14 +317,14 @@ async fn run(app: &AppHandle, work: &Work) -> Result<String, String> {
         objective: work.task.spec.prompt.chars().take(4000).collect(),
     };
     scope.may_start()?;
-    let configuration = tokio::select! {
-        result = crate::chat_models::required_codex(&work.config) => result?,
+    let (model, effort) = tokio::select! {
+        result = crate::chat_models::worker_codex(&work.config, &routing.model_choice, routing.tier, routing.effort, routing.auto_effort) => result?,
         _ = handle.0.cancelled() => return Err(chat_runs::STOPPED.into()),
     };
     scope.may_start()?;
-    handle.0.set_model(&configuration);
-    handle.0.set_effort("high");
-    handle.0.set_manual_model(true);
+    handle.0.set_model(&model);
+    handle.0.set_effort(&effort);
+    handle.0.set_manual_model(!matches!(routing.model_choice.as_str(), "auto" | "agent-auto:codex"));
     handle.0.set_account(&work.config);
     let exe = crate::find_bin("codex").ok_or("Install the official Codex CLI first")?;
     let mut cmd = crate::new_command(exe);

@@ -348,7 +348,7 @@ async fn install_npm_windows(app: &tauri::AppHandle, id: &str, bin: &str, packag
         };
         match existing {
             Ok(path) => {
-                emit(app, id, "verifying", &format!("Reusing {}. App Server and GPT-6.2 Sol High verified.", path.display()), None);
+                emit(app, id, "verifying", &format!("Reusing {}. App Server and model catalog verified.", path.display()), None);
                 return Ok(());
             }
             Err(error) => emit(app, id, "checking", &error, None),
@@ -384,7 +384,7 @@ async fn install_npm_windows(app: &tauri::AppHandle, id: &str, bin: &str, packag
             result = windows_cli::verify_install(&prefix) => result?,
             _ = cancelled(cancel) => return Err("Installation cancelled".into()),
         };
-        emit(app, id, "verifying", &format!("App Server and GPT-6.2 Sol High verified at {}", executable.display()), None);
+        emit(app, id, "verifying", &format!("App Server and model catalog verified at {}", executable.display()), None);
     } else if !exe_names(bin).iter().any(|name| prefix.join(name).is_file()) {
         return Err(format!("npm finished, but {bin} was not found in {}", prefix.display()));
     }

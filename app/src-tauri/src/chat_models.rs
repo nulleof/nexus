@@ -22,6 +22,10 @@ pub struct Choice {
     /// Why this model cannot be chosen right now (shown in the picker); None = available.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unavailable: Option<String>,
+    #[serde(skip)]
+    pub(crate) codex_efforts: Vec<String>,
+    #[serde(skip)]
+    pub(crate) codex_default_effort: Option<String>,
 }
 /// Claude Fable 5.2 — exact model ID accepted by Claude Code next to the haiku/sonnet/opus aliases.
 pub const FABLE_5_2: &str = "claude-fable-5-2";
@@ -52,27 +56,35 @@ fn parse_models(data: &Value) -> Vec<Choice> {
                 model: model.into(),
                 images: Some(true),
                 is_default: v["isDefault"] == true,
+                codex_efforts: v["supportedReasoningEfforts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|row| row["reasoningEffort"].as_str().map(str::to_owned))
+                    .collect(),
+                codex_default_effort: v["defaultReasoningEffort"].as_str().map(str::to_owned),
             })
         })
         .collect()
 }
-async fn codex_models(config: &str, required: bool) -> Result<Vec<Choice>, String> {
+async fn codex_models(config: &str, check_account: bool) -> Result<Vec<Choice>, String> {
     #[cfg(windows)]
     let exe = crate::windows_cli::codex().await?;
     #[cfg(not(windows))]
     let exe = super::find_bin("codex").ok_or("Codex не установлен")?;
-    codex_catalog(&exe, Some(config), required, required).await
+    codex_catalog(&exe, Some(config), check_account).await
 }
 
 #[cfg(windows)]
 pub(crate) async fn probe_codex(exe: &std::path::Path) -> Result<(), String> {
-    match codex_catalog(exe, None, true, false).await?.as_slice() {
-        [_] => Ok(()),
-        _ => Err("The CLI catalog does not offer GPT-6.2 Sol with High effort".into()),
+    let models = codex_catalog(exe, None, false).await?;
+    if selectable_worker_models(&models).next().is_none() {
+        return Err("The CLI catalog does not offer a compatible Codex model with reasoning settings".into());
     }
+    Ok(())
 }
 
-async fn codex_catalog(exe: &std::path::Path, config: Option<&str>, required: bool, check_account: bool) -> Result<Vec<Choice>, String> {
+async fn codex_catalog(exe: &std::path::Path, config: Option<&str>, check_account: bool) -> Result<Vec<Choice>, String> {
     let mut command = crate::new_command(exe);
     if let Some(config) = config { command.env("CODEX_HOME", config); }
     let mut child = command
@@ -123,15 +135,7 @@ async fn codex_catalog(exe: &std::path::Path, config: Option<&str>, required: bo
                     .await.map_err(|e| e.to_string())?;
             }
             if v["id"] == 2 {
-                let mut data = v["result"]["data"].clone();
-                if required {
-                    data.as_array_mut().ok_or("Invalid model catalog")?.retain(|model| {
-                        let name = model["displayName"].as_str().unwrap_or_default().replace([' ', '-'], "").to_ascii_lowercase();
-                        name == "gpt6.2sol" && model["supportedReasoningEfforts"].as_array().is_some_and(|efforts|
-                            efforts.iter().any(|effort| effort["reasoningEffort"] == "high"))
-                    });
-                }
-                for row in parse_models(&data) {
+                for row in parse_models(&v["result"]["data"]) {
                     if !all.iter().any(|r: &Choice| r.id == row.id) {
                         all.push(row)
                     }
@@ -159,12 +163,52 @@ async fn codex_catalog(exe: &std::path::Path, config: Option<&str>, required: bo
     result
 }
 
-pub(crate) async fn required_codex(config: &str) -> Result<String, String> {
+fn selectable_worker_models(models: &[Choice]) -> impl Iterator<Item = &Choice> + Clone {
+    models.iter().filter(|model| chat_compatible(&model.model) && !model.codex_efforts.is_empty())
+}
+
+pub(crate) async fn worker_codex(
+    config: &str,
+    selection: &str,
+    tier: &str,
+    effort: &str,
+    auto_effort: bool,
+) -> Result<(String, String), String> {
     let models = codex_models(config, true).await?;
-    match models.as_slice() {
-        [model] => Ok(model.model.clone()),
-        _ => Err("The signed-in Codex catalog must offer exactly one GPT-6.2 Sol model with High effort".into()),
-    }
+    select_worker_codex(&models, selection, tier, effort, auto_effort)
+}
+
+fn select_worker_codex(
+    models: &[Choice],
+    selection: &str,
+    tier: &str,
+    effort: &str,
+    auto_effort: bool,
+) -> Result<(String, String), String> {
+    let mut available = selectable_worker_models(models);
+    let supports_effort = |model: &Choice| model.codex_efforts.iter().any(|value| value == effort);
+    let model = if matches!(selection, "auto" | "agent-auto:codex") {
+        let mut eligible: Vec<_> = available.clone().filter(|model| supports_effort(model)).collect();
+        if auto_effort && eligible.is_empty() {
+            eligible.extend(available);
+        }
+        automatic_codex_model(&eligible, tier)
+            .or_else(|| eligible.first().copied())
+            .ok_or_else(|| format!("No compatible Codex model is available for {effort} reasoning"))?
+    } else {
+        available.find(|model| model.id == selection)
+            .ok_or_else(|| format!("Selected Codex model is unavailable for the configured account: {selection}"))?
+    };
+    let effort = if supports_effort(model) {
+        effort
+    } else if auto_effort {
+        model.codex_default_effort.as_deref()
+            .filter(|effort| model.codex_efforts.iter().any(|supported| supported.as_str() == *effort))
+            .unwrap_or(&model.codex_efforts[0])
+    } else {
+        return Err(format!("Selected Codex model does not support {effort} reasoning: {}", model.model));
+    };
+    Ok((model.model.clone(), effort.into()))
 }
 /// Claude Code docs (code.claude.com/docs/en/model-config), alias table for the Anthropic API.
 pub(crate) const CLAUDE_ALIAS_DATE: &str = "2026-11-14";
@@ -264,6 +308,8 @@ pub async fn list_chat_models() -> Result<Vec<Choice>, String> {
                 model: model.into(),
                 images: Some(true),
                 is_default: model == "sonnet",
+                codex_efforts: vec![],
+                codex_default_effort: None,
             });
         }
         // Fable is an exact version, not an alias; on some plans it uses separately bought credits.
@@ -277,6 +323,8 @@ pub async fn list_chat_models() -> Result<Vec<Choice>, String> {
             model: FABLE_5_2.into(),
             images: Some(true),
             is_default: false,
+            codex_efforts: vec![],
+            codex_default_effort: None,
         });
     }
     for candidate in candidates.iter().filter(|c| c.account.provider == "codex") {
@@ -303,6 +351,8 @@ pub async fn list_chat_models() -> Result<Vec<Choice>, String> {
                 model: "default".into(),
                 is_default: true,
                 images: a.supports_images,
+                codex_efforts: vec![],
+                codex_default_effort: None,
             });
         }
     }
@@ -363,7 +413,13 @@ pub fn automatic_codex(tier: &str) -> String {
         .as_ref()
         .map(|v| v.iter().filter(|m| m.provider == "codex").collect::<Vec<_>>())
         .unwrap_or_default();
-    let chosen = if tier == "economy" {
+    automatic_codex_model(&models, tier)
+        .map(|m| m.model.clone())
+        .unwrap_or_else(|| "default".into())
+}
+
+fn automatic_codex_model<'a>(models: &[&'a Choice], tier: &str) -> Option<&'a Choice> {
+    if tier == "economy" {
         // Budget versions: “luna” in current generations, “mini” in older ones.
         models
             .iter()
@@ -373,14 +429,30 @@ pub fn automatic_codex(tier: &str) -> String {
     } else {
         None
     }
-    .or_else(|| models.iter().find(|m| m.is_default).copied());
-    chosen
-        .map(|m| m.model.clone())
-        .unwrap_or_else(|| "default".into())
+    .or_else(|| models.iter().find(|m| m.is_default).copied())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn worker_routes_supported_effort_and_preserves_manual_choices() {
+        let rows = parse_models(&json!([
+            {"model":"gpt-sol","isDefault":true,"defaultReasoningEffort":"high",
+             "supportedReasoningEfforts":[{"reasoningEffort":"medium"},{"reasoningEffort":"high"}]},
+            {"model":"gpt-luna","supportedReasoningEfforts":[{"reasoningEffort":"low"}]}
+        ]));
+        let select = |rows: &[Choice], selection, tier, effort, auto| {
+            select_worker_codex(rows, selection, tier, effort, auto).ok()
+        };
+        assert_eq!(select(&rows, "auto", "economy", "low", true), Some(("gpt-luna".into(), "low".into())));
+        assert_eq!(select(&rows, "auto", "balanced", "medium", true), Some(("gpt-sol".into(), "medium".into())));
+        assert_eq!(select(&rows, "codex/gpt-sol", "economy", "low", true), Some(("gpt-sol".into(), "high".into())));
+        assert_eq!(select(&rows[1..], "auto", "balanced", "medium", true), Some(("gpt-luna".into(), "low".into())));
+        assert!(select(&rows, "codex/unavailable", "balanced", "medium", true).is_none());
+        assert!(select(&rows, "codex/gpt-sol", "economy", "low", false).is_none());
+        assert!(select(&rows[1..], "auto", "balanced", "medium", false).is_none());
+    }
+
     #[test]
     fn defaults_are_order_independent_and_scoped() {
         let rows = parse_models(&json!([{"model":"a"},{"model":"z","isDefault":true}]));

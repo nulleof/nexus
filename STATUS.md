@@ -1,5 +1,7 @@
 # Delivery status
 
+**Windows 0.25.5:** project-only binding, draft protection, and local Codex routing are implemented. Autonomous ChatGPT Chat orchestration is blocked by the native project transport gate. See the [current acceptance matrix](ACCEPTANCE.md#chatgpt-first-requirements-for-windows-0255).
+
 - [x] Inspect target and import Nexus at `249f0f282ed86e1ee964823d26066d59f1e98b7a`.
 - [x] Research native Chat transport and generate the installed App Server schema.
 - [x] Read the official account and model catalog on Windows. The signed-in account is a ChatGPT account and the catalog reports GPT-6.2 Sol with High.

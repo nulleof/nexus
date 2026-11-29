@@ -1,5 +1,11 @@
 // Portuguese (Brazil) interface strings. Keys are the Russian source strings.
 export default {
+  'Ссылка на разговор ChatGPT (необязательно для проекта)':
+    'Link da conversa no ChatGPT (opcional para projetos)',
+  'Добавить основной разговор ChatGPT': 'Adicionar a conversa principal do ChatGPT',
+  'Я проверил проект в ChatGPT': 'Verifiquei o projeto no ChatGPT',
+  'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.':
+    'A automação está bloqueada. O Nexus não tem uma conexão para enviar mensagens e receber respostas neste projeto do ChatGPT.',
   'Я отправил подготовленные вложения в этот разговор': 'Enviei os anexos preparados nesta conversa',
   'Открыть проект ChatGPT': 'Abrir projeto no ChatGPT',
   'Привязать существующий проект ChatGPT': 'Vincular projeto existente do ChatGPT',

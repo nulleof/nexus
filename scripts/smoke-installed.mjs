@@ -282,6 +282,12 @@ async function verify() {
     assert.equal(state.goals.at(-1).state, 'ACCEPTED');
     assert.equal(state.native_project.key, 'g-p-nexus-fixture');
     assert.equal(state.workers[0].thread, fixture.thread);
+    const taskSettings = state.goals.at(-1).tasks.map(task => {
+      const settings = task.attempt_settings.at(-1);
+      assert.deepEqual(settings, {attempt: task.attempts, model: task.model, effort: task.effort});
+      return settings;
+    });
+    assert.equal(taskSettings.length, 2);
     assert.deepEqual(
       state.conversations.map(record => record.id),
       fixture.conversationIds
@@ -315,7 +321,7 @@ async function verify() {
       Boolean,
       'visible Nexus project history'
     );
-    console.log(JSON.stringify({projectChainRestored: true, reviewCount: 2, duplicateDeliveries: 0}));
+    console.log(JSON.stringify({projectChainRestored: true, reviewCount: 2, duplicateDeliveries: 0, taskSettings}));
     return;
   }
   if (mode === '--incoming') {
@@ -554,6 +560,25 @@ async function verify() {
         payload,
       }),
     });
+  if (projectMode) {
+    const projectUrl = 'https://chatgpt.com/g/g-p-nexus-fixture/project';
+    const bound = await call('orc_bind_project', {projectUrl, confirmed: true});
+    assert.equal(bound.native_project.url, projectUrl);
+    assert.equal(bound.conversation, null);
+    assert.ok(bound.active_conversation);
+    assert.equal(bound.workers.length, 0);
+    console.log(JSON.stringify({projectOnlyBinding: true, logicalConversation: bound.active_conversation}));
+    await call('orc_bind_project', {
+      projectUrl,
+      primaryUrl: conversationUrl,
+      confirmed: true,
+    });
+    assert.deepEqual(await call('orc_continuation_capabilities'), {
+      strategy: 'ASSISTED_PROJECT',
+      autonomous: false,
+      blocked_reason: 'NATIVE_PROJECT_TRANSPORT_UNAVAILABLE',
+    });
+  }
   await call('orc_bind', {
     settings: {
       conversation: conversationUrl,
@@ -564,19 +589,9 @@ async function verify() {
       max_iterations: 5,
     },
   });
-  if (projectMode) {
-    await call('orc_bind_project', {
-      projectUrl: 'https://chatgpt.com/g/g-p-nexus-fixture/project',
-      primaryUrl: conversationUrl,
-      confirmed: true,
-    });
-    assert.deepEqual(await call('orc_continuation_capabilities'), {
-      strategy: 'ASSISTED_PROJECT',
-      autonomous: false,
-    });
-  }
-  const model = await call('orc_account');
-  console.log(JSON.stringify({installedAppCodexCatalog: model, effort: 'high'}));
+  const catalogCheck = await call('orc_account');
+  assert.match(catalogCheck, /\S+ · \S+/);
+  console.log(JSON.stringify({installedAppCodexCatalog: catalogCheck}));
   const chat = await invoke('create_project_chat', {
     projectIdValue: projectId,
     title: 'Calculator implementer',
@@ -663,8 +678,13 @@ async function verify() {
     const task = goal.tasks.find(task => task.id === id);
     assert.ok(task.turn_id);
     assert.equal(task.state, 'COMPLETED');
-    assert.equal(task.model, model);
-    assert.equal(task.effort, 'high');
+    assert.ok(task.model && task.effort, 'The provider-confirmed model and reasoning must be recorded');
+    assert.deepEqual(task.attempt_settings.at(-1), {
+      attempt: task.attempts,
+      model: task.model,
+      effort: task.effort,
+    });
+    console.log(JSON.stringify({task: id, model: task.model, effort: task.effort}));
     return state;
   }
   function checkCalculator() {

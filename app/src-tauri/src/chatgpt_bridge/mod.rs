@@ -165,6 +165,7 @@ pub struct Settings {
     conversation: String,
     extra_high_attested: bool,
     account_id: String,
+    reasoning_mode: Option<String>,
     run_minutes: u64,
     max_workers: usize,
     max_iterations: usize,
@@ -174,8 +175,10 @@ pub struct Settings {
 pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String> {
     let project = project(&project_id)?;
     validate_workspace(Path::new(&project.workspace))?;
-    let url = conversation(&settings.conversation)?;
     account_config(&settings.account_id)?;
+    if let Some(mode) = &settings.reasoning_mode {
+        crate::chat_continuation::effort(mode, 2)?;
+    }
     if !(1..=8).contains(&settings.max_workers)
         || !(1..=20).contains(&settings.max_iterations)
         || !(1..=1440).contains(&settings.run_minutes)
@@ -183,7 +186,12 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         return Err("Execution limits are out of range".into());
     }
     transaction(&project_id, |state| {
-        if state.native_project.is_some() && state.conversation.as_ref() != Some(&url) {
+        let url = if settings.conversation.trim().is_empty() && state.native_project.is_some() {
+            state.conversation.clone()
+        } else {
+            Some(conversation(&settings.conversation)?)
+        };
+        if state.native_project.is_some() && state.conversation != url {
             return Err(
                 "The primary discussion conversation belongs to a permanent ChatGPT project binding".into(),
             );
@@ -192,7 +200,7 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
             .goals
             .last()
             .is_some_and(|goal| !goal.state.terminal() && goal.approved_at.is_some())
-            && (state.conversation.as_ref() != Some(&url)
+            && (state.conversation != url
                 || state.account_id != settings.account_id
                 || state.max_workers != settings.max_workers
                 || state.max_iterations != settings.max_iterations
@@ -200,7 +208,7 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         {
             return Err("Finish or cancel the approved goal before changing its binding or limits".into());
         }
-        if state.conversation.as_ref().is_some_and(|old| old != &url)
+        if state.conversation.is_some() && state.conversation != url
             && (!state.goals.is_empty()
                 || state
                     .deliveries
@@ -214,9 +222,12 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         {
             return Err("Existing worker threads are tied to their original Codex account".into());
         }
-        state.conversation = Some(url);
+        state.conversation = url;
         state.extra_high_attested = settings.extra_high_attested;
         state.account_id = settings.account_id;
+        if settings.reasoning_mode.is_some() {
+            state.reasoning_mode = settings.reasoning_mode;
+        }
         state.run_minutes = settings.run_minutes;
         state.max_workers = settings.max_workers;
         state.max_iterations = settings.max_iterations;
@@ -228,13 +239,13 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
 pub fn orc_bind_project(
     project_id: String,
     project_url: String,
-    primary_url: String,
+    primary_url: Option<String>,
     confirmed: bool,
 ) -> Result<Bridge, String> {
     let project = project(&project_id)?;
     validate_workspace(Path::new(&project.workspace))?;
     transaction(&project_id, |state| {
-        continuation::bind(state, &project_url, &primary_url, confirmed, unix_seconds())?;
+        continuation::bind(state, &project_url, primary_url.as_deref().unwrap_or(""), confirmed, unix_seconds())?;
         Ok(state.clone())
     })
 }
@@ -311,7 +322,10 @@ pub fn account_config(id: &str) -> Result<String, String> {
 pub async fn orc_account(project_id: String) -> Result<String, String> {
     let state = orc_state(project_id)?;
     let config = account_config(&state.account_id)?;
-    crate::chat_models::required_codex(&config).await
+    let mode = state.reasoning_mode.as_deref().unwrap_or("auto");
+    let effort = crate::chat_continuation::effort(mode, 2)?;
+    let (model, effort) = crate::chat_models::worker_codex(&config, "auto", "balanced", effort, mode == "auto").await?;
+    Ok(format!("{model} · {effort}"))
 }
 
 #[tauri::command]
@@ -479,10 +493,16 @@ pub fn orc_retry_task(app: AppHandle, project_id: String, task_id: String) -> Re
                     && task.attempts < 3
             })
             .ok_or("Task does not have a safe retry remaining")?;
+        if let (Some(model), Some(effort)) = (task.model.take(), task.effort.take()) {
+            if task.attempt_settings.is_empty() {
+                task.attempt_settings.push(AttemptSettings { attempt: task.attempts, model, effort });
+            }
+        }
         task.state = TaskState::Queued;
         task.turn_id = None;
         task.turn_requested = false;
         task.error = None;
+        task.provider_goal_status = None;
         task.tokens = None;
         goal.state = GoalState::Queued;
         let goal = goal.id.clone();

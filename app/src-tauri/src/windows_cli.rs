@@ -301,7 +301,7 @@ pub(crate) async fn codex() -> Result<PathBuf, String> {
         );
     }
     Err(format!(
-        "No compatible Codex CLI passed the App Server and GPT-6.2 Sol High checks:\n{details}"
+        "No compatible Codex CLI passed the App Server and model catalog checks:\n{details}"
     ))
 }
 

@@ -122,7 +122,7 @@ pub(crate) async fn run_scoped(
                         let mut method = "thread/start";
                         if let Some(scope) = scoped {
                             params["sandbox"] = json!("workspace-write");
-                            params["config"] = json!({"model_reasoning_effort":"high","mcp_servers":{}});
+                            params["config"] = json!({"model_reasoning_effort":control.effort(),"mcp_servers":{}});
                             params["ephemeral"] = json!(false);
                             params["allowProviderModelFallback"] = json!(false);
                             if let Some(previous) = &scope.thread {
@@ -146,14 +146,14 @@ pub(crate) async fn run_scoped(
                         if let Some(scope) = scoped {
                             let actual_model = v.pointer("/result/model").and_then(Value::as_str);
                             let actual_effort = v.pointer("/result/reasoningEffort").and_then(Value::as_str);
-                            if actual_model != control.model().as_str() || actual_effort != Some("high") {
+                            if actual_model != control.model().as_str() || actual_effort != Some(control.effort().as_str()) {
                                 return Err(format!("Codex reported unexpected model or reasoning effort: {actual_model:?} / {actual_effort:?}"));
                             }
                             let cwd = v.pointer("/result/cwd").and_then(Value::as_str).ok_or("Codex reported no workspace")?;
                             if std::fs::canonicalize(cwd).ok() != std::fs::canonicalize(workspace).ok() {
                                 return Err("Codex reported an unexpected workspace".into());
                             }
-                            scope.record_thread(id, actual_model.unwrap_or_default())?;
+                            scope.record_thread(id, actual_model.unwrap_or_default(), actual_effort.unwrap_or_default())?;
                             write(&mut stdin,json!({"id":4,"method":"thread/goal/set","params":{
                                 "threadId":id,"objective":scope.objective,"status":"paused","origin":"user"
                             }})).await?;
@@ -177,7 +177,7 @@ pub(crate) async fn run_scoped(
                             scope.record_dispatch()?;
                         }
                         write(&mut stdin,json!({"id":3,"method":"turn/start","params":{
-                            "threadId":thread,"input":[{"type":"text","text":prompt}],"model":control.model(),"effort":"high",
+                            "threadId":thread,"input":[{"type":"text","text":prompt}],"model":control.model(),"effort":control.effort(),
                             "approvalPolicy":"on-request"
                         }})).await?;
                     }
