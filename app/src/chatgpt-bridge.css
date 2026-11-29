@@ -79,7 +79,24 @@
 .orc-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+}
+.orc-plan-probe {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--card-edge);
+  border-radius: 12px;
+  background: var(--card-fill);
+}
+.orc-plan-probe :is(h3, p) {
+  margin: 0 0 8px;
+}
+.orc-plan-probe .orc-actions + .orc-actions {
+  margin-top: 8px;
+}
+.orc-plan-probe pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .orc-actions input:not([type='checkbox']) {
   flex: 1;

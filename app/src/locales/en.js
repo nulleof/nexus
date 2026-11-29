@@ -1,5 +1,34 @@
 // English interface strings. Keys are the Russian source strings.
 export default {
+  'Открыть настройки': 'Open settings',
+  'Сначала подтвердите работу ChatGPT Plan Usage в установленном Nexus.':
+    'First verify ChatGPT Plan Usage in the installed Nexus app.',
+  'ChatGPT не предоставил доступ к плану. Проверьте согласие и выбранный аккаунт.':
+    'ChatGPT did not grant plan access. Check consent and the selected account.',
+  'Для этого аккаунта или рабочего пространства ChatGPT Plan Usage недоступен.':
+    'ChatGPT Plan Usage is unavailable for this account or workspace.',
+  'Войдите через ChatGPT снова.': 'Sign in with ChatGPT again.',
+  'Достигнут лимит ChatGPT. Проверьте расход в настройках.':
+    'ChatGPT usage limit reached. Check usage in settings.',
+  'Проверка ChatGPT Plan Usage не завершилась ({0}).': 'The ChatGPT Plan Usage test did not complete ({0}).',
+  'Проверка отправляет в OpenAI одну тестовую фразу и использует лимит вашего плана ChatGPT.':
+    'The test sends one sample phrase to OpenAI and uses your ChatGPT plan allowance.',
+  'Завершите вход и подтвердите доступ к плану в системном браузере.':
+    'Finish signing in and grant plan access in your system browser.',
+  'Доступ к плану ChatGPT предоставлен.': 'ChatGPT plan access granted.',
+  'Доступ к плану ChatGPT не подтверждён.': 'ChatGPT plan access has not been confirmed.',
+  'Продолжить с ChatGPT': 'Continue with ChatGPT',
+  'Загрузить модели': 'Load models',
+  'Обновить доступ': 'Refresh access',
+  'Управление лимитами': 'Manage usage',
+  'Подтвердить отключение': 'Confirm disconnect',
+  'Выйти из ChatGPT': 'Sign out of ChatGPT',
+  'Вход в Nexus сброшен. Отзыв доступа проверьте в настройках ChatGPT.':
+    'Nexus signed out locally. Check revocation in ChatGPT settings.',
+  'Модель ChatGPT': 'ChatGPT model',
+  'Отправить тестовый запрос': 'Send test request',
+  'Модель в ответе: {0}': 'Reported model: {0}',
+  'Модель в ответе не указана. Запрошена {0}.': 'No model reported. Requested {0}.',
   'Ссылка на разговор ChatGPT (необязательно для проекта)':
     'ChatGPT conversation link (optional for projects)',
   'Добавить основной разговор ChatGPT': 'Add primary ChatGPT conversation',

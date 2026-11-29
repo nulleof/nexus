@@ -6,6 +6,7 @@
   "properties": {
     "conversation": {"type": "string", "description": "Optional native ChatGPT conversation URL for diagnostic transfers. An empty or omitted value retains any existing URL."},
     "routing_mode": {"enum": ["AUTO", "STANDALONE_NEW", "CONTINUE_ACTIVE", "PROJECT_BOUND"], "default": "AUTO", "description": "Stored preference. Effective transport availability is reported separately."},
+    "product_director": {"enum": ["NATIVE_CHATGPT", "CHATGPT_PLAN_DIRECT"], "default": "NATIVE_CHATGPT", "readOnly": true, "description": "Stored Product Director identity. Direct inference requires live feasibility before it can be selected."},
     "extra_high_attested": {"type": "boolean"},
     "account_id": {"type": "string"},
     "reasoning_mode": {"enum": ["auto", "fast", "normal", "deep"]},

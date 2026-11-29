@@ -44,12 +44,15 @@ pub async fn ensure(app: &tauri::AppHandle, chat: &str) -> Result<u16, String> {
         return Ok(port);
     }
     browser_tools::ready_for_host()?;
-    let node = node_bin().ok_or("Node.js не найден")?.join("node");
+    let node = browser_tools::node_executable().ok_or("Node.js не найден")?;
     let dir = chat_dir(chat);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let script = browser_tools::tools_root().join("nexus-browser-host.mjs");
     std::fs::write(&script, HOST).map_err(|e| e.to_string())?;
-    let mut child = crate::new_command(node)
+    let mut command = crate::new_command(node);
+    #[cfg(windows)]
+    command.env("NEXUS_CHROME_PATH", browser_tools::chrome_executable().ok_or("Google Chrome не найден")?);
+    let mut child = command
         .arg(&script)
         .env(
             "NEXUS_NODE_MODULES",
@@ -60,7 +63,7 @@ pub async fn ensure(app: &tauri::AppHandle, chat: &str) -> Result<u16, String> {
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
-        .kill_on_drop(false)
+        .kill_on_drop(true)
         .spawn()
         .map_err(|_| "Не удалось запустить браузер чата")?;
     let stdin = Arc::new(Mutex::new(

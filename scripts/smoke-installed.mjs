@@ -11,7 +11,7 @@ const [port, scratchFolder, mode] = process.argv.slice(2);
 assert.match(port ?? '', /^\d+$/);
 assert.ok(scratchFolder, 'Supply a new disposable directory.');
 const root = resolve(scratchFolder, 'Calculator work space');
-if (!['--restart', '--incoming', '--project-restart'].includes(mode) && !mode?.startsWith('--windows-provider')) {
+if (!['--restart', '--incoming', '--project-restart'].includes(mode) && !mode?.startsWith('--windows-')) {
   mkdirSync(root, {recursive: false});
   copyFileSync(
     new URL('../fixtures/calculator/acceptance.test.mjs', import.meta.url),
@@ -59,13 +59,13 @@ socket.addEventListener('message', event => {
     callback(packet);
   }
 });
-function evaluate(expression) {
+function evaluate(expression, timeoutMs = 90_000) {
   return new Promise((resolve, reject) => {
     const id = ++request;
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Installed app did not respond'));
-    }, 90_000);
+    }, timeoutMs);
     pending.set(id, packet => {
       clearTimeout(timer);
       if (packet.error || packet.result.exceptionDetails) {
@@ -92,8 +92,8 @@ async function waitFor(read, accept, label) {
   }
   throw new Error(`Timed out: ${label}`);
 }
-const invoke = (command, args = {}) =>
-  evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)},${JSON.stringify(args)})`);
+const invoke = (command, args = {}, timeoutMs) =>
+  evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)},${JSON.stringify(args)})`, timeoutMs);
 
 const conversationUrl = 'https://chatgpt.com/g/g-p-nexus-fixture/c/calculator-fixture-0001';
 const goalId = 'calculator-v1';
@@ -125,6 +125,106 @@ const criteria = [
   },
 ];
 const evidencePaths = ['calculator.mjs', 'README.md', 'test-output.txt', 'acceptance.test.mjs'];
+
+async function verifyPlanRouting() {
+  mkdirSync(root, {recursive: true});
+  execFileSync('git', ['init', '--quiet', root]);
+  const project = await invoke('create_project', {name: 'Product routing fixture', workspace: root});
+  const chat = await invoke('create_project_chat', {projectIdValue: project.id, title: 'Restored conversation'});
+  const send = {
+    chatId: chat.id,
+    text: 'Synthetic product discussion',
+    strategy: 'balanced',
+    modelChoice: 'codex/gpt-6.2-sol',
+    reasoningMode: 'auto',
+    executionMode: 'auto',
+  };
+  const blocker = 'NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE';
+  const expected = {provider: 'NATIVE_CHATGPT', blocker};
+  for (const bound of [false, true]) {
+    if (bound)
+      await invoke('orc_bind_project', {
+        projectId: project.id,
+        projectUrl: 'https://chatgpt.com/g/g-p-nexus-test/project',
+        confirmed: true,
+      });
+    assert.deepEqual(await invoke('orc_conversation_route', {projectId: project.id}), expected);
+    assert.deepEqual(await invoke('orc_conversation_route', {projectId: project.id, chatId: chat.id}), expected);
+    for (const modelChoice of ['auto', send.modelChoice])
+      await assert.rejects(invoke('unified_chat_send', {...send, modelChoice}), new RegExp(blocker));
+    await assert.rejects(invoke('regenerate_chat_answer', {chatId: chat.id, messageId: 'unused'}), new RegExp(blocker));
+    assert.equal((await invoke('chat_message_page', {chatId: chat.id, limit: 20})).messages.length, 0);
+  }
+  const worker = await invoke('create_project_chat', {projectIdValue: project.id, title: 'Explicit Codex worker'});
+  await invoke('orc_worker', {projectId: project.id, chatId: worker.id});
+  assert.deepEqual(await invoke('orc_conversation_route', {projectId: project.id, chatId: worker.id}), {provider: 'CODEX_WORKER'});
+  const status = await invoke('chatgpt_plan_status');
+  assert.equal(status.signed_in, false);
+  assert.equal(status.plan_granted, false);
+  await assert.rejects(invoke('chatgpt_plan_models', {refresh: false}), /CHATGPT_PLAN_REAUTHORIZE/);
+  await evaluate(`Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'ChatGPT').click()`);
+  await waitFor(
+    () => evaluate(`document.querySelector('.orc-plan-probe button')?.disabled === false`),
+    Boolean,
+    'ChatGPT Plan Usage sign-in control'
+  );
+  console.log('Windows product route: bound and unbound product chats reject Auto, manual Codex and regeneration before dispatch. Explicit worker route and signed-out Plan Usage screen verified.');
+}
+
+async function verifyWindowsBrowser() {
+  const restarting = mode === '--windows-browser-restart';
+  const status = () => invoke('browser_tools_status');
+  const initial = await status();
+  assert.equal(initial.node, true, 'Installed app must find Node.js');
+  assert.equal(initial.chrome, true, 'Installed app must find Google Chrome');
+  assert.equal(initial.installed, restarting, 'Restart must reuse the verified installation');
+  const registryPort = Number(process.argv[5]);
+  let rejectRequests = !restarting;
+  let requests = 0;
+  const registry = createServer((request, response) => {
+    requests++;
+    if (rejectRequests) return response.writeHead(503).end('Controlled npm registry failure');
+    const target = new URL('https://registry.npmjs.org');
+    target.pathname = request.url;
+    response.writeHead(302, {location: target.href}).end();
+  });
+  const page = createServer((_request, response) => {
+    response.writeHead(200, {'Content-Type': 'text/html'}).end('<title>Nexus Browser Smoke</title><p>Local fixture</p>');
+  });
+  try {
+    await new Promise((resolve, reject) => registry.once('error', reject).listen(registryPort, '127.0.0.1', resolve));
+    await new Promise((resolve, reject) => page.once('error', reject).listen(0, '127.0.0.1', resolve));
+    if (!restarting) {
+      await assert.rejects(invoke('install_browser_tools'), /npm|503/i);
+      assert.ok(requests > 0, 'Installed app must reach the controlled registry');
+      assert.equal((await status()).installed, false);
+      rejectRequests = false;
+    }
+    const installed = await invoke('install_browser_tools', {}, 630_000);
+    assert.equal(installed.installed, true);
+    assert.equal(installed.installedVersion, '0.0.85');
+    if (restarting) assert.equal(requests, 0, 'Restart must skip npm');
+    const workspace = resolve(scratchFolder, `Browser test repository ${process.pid}`);
+    mkdirSync(workspace, {recursive: true});
+    execFileSync('git', ['init', '--quiet', workspace]);
+    const project = await invoke('create_project', {name: 'Browser fixture', workspace});
+    const {id: chatId} = await invoke('create_project_chat', {projectIdValue: project.id, title: 'Browser smoke'});
+    const current = () => invoke('browser_pane_state', {chatId});
+    await invoke('browser_pane_open', {chatId, view: 'full'});
+    const url = `http://127.0.0.1:${page.address().port}/controlled-test`;
+    await invoke('browser_pane_input', {chatId, action: {type: 'navigate', url}});
+    await waitFor(current, state => state.running && state.tabs.some(tab => tab.url === url && tab.title === 'Nexus Browser Smoke'), 'controlled page navigation');
+    await invoke('save_chat_browser', {chatId, mode: 'off'});
+    await waitFor(current, state => !state.running && state.saved, 'browser shutdown and saved tabs');
+    console.log(`Windows Agent Browser: ${restarting ? 'restarted without npm' : 'recovered after controlled npm failure'}, loaded Playwright 0.0.85, navigated installed Chrome and shut down with saved tabs.`);
+  } finally {
+    registry.closeAllConnections();
+    registry.close();
+    page.closeAllConnections();
+    page.close();
+  }
+}
+
 async function verifyWindowsProvider() {
   const registryPort = process.argv[5];
   let registry,
@@ -275,6 +375,8 @@ async function verifyWindowsProvider() {
 }
 
 async function verify() {
+  if (mode === '--windows-plan-routing') return verifyPlanRouting();
+  if (mode === '--windows-browser' || mode === '--windows-browser-restart') return verifyWindowsBrowser();
   if (mode?.startsWith('--windows-provider')) return verifyWindowsProvider();
   if (mode === '--project-restart') {
     const fixture = JSON.parse(readFileSync(join(scratchFolder, 'bridge-fixture-result.json'), 'utf8'));

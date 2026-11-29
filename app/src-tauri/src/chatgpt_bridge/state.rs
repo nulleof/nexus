@@ -25,6 +25,8 @@ pub struct Bridge {
     pub conversations: Vec<ConversationRecord>,
     #[serde(default)]
     pub routing_mode: RoutingMode,
+    #[serde(default)]
+    pub product_director: super::ProductDirector,
     pub account_id: String,
     #[serde(default)]
     pub reasoning_mode: Option<String>,
@@ -48,6 +50,7 @@ impl Bridge {
             active_conversation: None,
             conversations: Vec::new(),
             routing_mode: RoutingMode::Auto,
+            product_director: super::ProductDirector::default(),
             account_id: "default".into(),
             reasoning_mode: None,
             run_minutes: 60,

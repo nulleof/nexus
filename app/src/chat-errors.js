@@ -2,6 +2,12 @@ import {loc} from './i18n.js';
 // User-facing chat errors. Do not expose raw provider JSON, routes or credentials.
 export function chatErrorMessage(error) {
   const text = String(error ?? '');
+  if (text === 'NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE')
+    return loc(
+      'Автоматическая работа заблокирована. Nexus пока не может получить результат из обычного чата ChatGPT.'
+    );
+  if (text === 'CHATGPT_PLAN_DIRECT_FEASIBILITY_UNVERIFIED')
+    return loc('Сначала подтвердите работу ChatGPT Plan Usage в установленном Nexus.');
   if (text === 'NEXUS_CODEX_WINDOWS_RUNTIME_UNAVAILABLE')
     return loc(
       'Codex не смог запустить команду: служба песочницы Windows недоступна. Проверьте состояние песочницы в приложении Codex. Перед повтором проверьте изменения в проекте.'

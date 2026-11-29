@@ -1,6 +1,6 @@
 # Nexus for Windows — Product and Technical Specification
 
-**Version:** 1.3<br>
+**Version:** 1.4<br>
 **Product:** Nexus for Windows<br>
 **Platform:** Windows 11 x64<br>
 **Upstream:** https://github.com/chromealex/nexus<br>
@@ -16,7 +16,7 @@ The Nexus fork adds a local-first Windows build for connecting ChatGPT and Codex
 
 The human acts as Product Owner.
 
-ChatGPT Chat acts as Product Director and independent Acceptance Reviewer.
+The configured Product Director handles product discussion and independent acceptance. Native ChatGPT remains the default. ChatGPT Plan Usage direct inference is a candidate provider with an explicit user choice after installed-app feasibility is verified.
 
 Codex acts as one or more implementation and verification workers.
 
@@ -32,9 +32,9 @@ The human should be able to discuss a product, agree on acceptance criteria, aut
 2. Minimize modifications to existing Nexus code.
 3. Deliver a native Windows desktop application.
 4. Use Codex as the only execution provider in the Windows build and ChatGPT for project coordination.
-5. Use the actual native ChatGPT Chat product, not ChatGPT Work.
+5. Use the configured Product Director for every ordinary conversation. Keep native ChatGPT and ChatGPT Plan Usage direct inference as distinct provider identities. The Codex router selects worker settings only.
 6. Nexus Project is the primary identity. The native ChatGPT Project and conversation links are optional metadata. Use a durable Nexus logical conversation across ordinary standalone ChatGPT chats.
-7. Prefer ChatGPT Extra High. Verify availability and effective settings through the native surface where supported.
+7. Prefer Extra High reasoning where the configured provider supports it. Verify model access with a completed turn and display requested and provider-reported settings separately.
 8. Reuse Nexus's Codex model router. Default to Auto when configured and preserve explicit model choices and routing preferences.
 9. Select Codex reasoning independently. Record the confirmed model and reasoning effort for each execution.
 10. Support one or multiple Codex workers.
@@ -62,6 +62,7 @@ The user selects:
 - Project name.
 - Local repository directory or directories.
 - Optional ChatGPT Project or existing conversation link. Product discovery starts from the local Nexus project, including when both links are absent.
+- Product Director provider. Native ChatGPT is the default. The ChatGPT Plan Usage test is available before direct inference can be enabled as a Product Director.
 - Codex account.
 - Codex worker configuration.
 - Authorized filesystem scope.
@@ -77,7 +78,7 @@ Once configured, project bindings persist across application restarts.
 
 ## 3.2 Daily workflow
 
-The user opens the Nexus project and discusses it with native ChatGPT Chat in the Nexus composer. Discussion is the default. The logical timeline spans discussion, execution, evidence and review across successive native conversations. Physical ChatGPT conversations can be standalone.
+The user opens the Nexus project and discusses it with the configured Product Director. Discussion is the default and grants read-only scoped context access. If the provider cannot dispatch, Nexus retains the draft and reports the blocker. The logical timeline spans discussion, execution, evidence and independent review. Nexus owns the local project record, context snapshots, artifacts and review history. Native ChatGPT conversations can be standalone. For direct inference, Nexus must support local context compaction and conversation export and restore.
 
 ChatGPT can request project files and inspect available evidence.
 

@@ -329,6 +329,7 @@ fn target_chat(a: &Automation) -> Result<String, String> {
         }
         return Err("Чат автоматизации удалён или в архиве".into());
     }
+    chatgpt_bridge::provider::ensure_new_dispatch(&a.project_id)?;
     let title = format!("⏱ {}", a.name).chars().take(100).collect::<String>();
     let chat = create_project_chat(a.project_id.clone(), title)?;
     if a.worktree {

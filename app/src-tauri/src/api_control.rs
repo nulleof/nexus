@@ -142,6 +142,9 @@ pub(crate) fn route(
             let (Some(project), Some(text)) = (v["project"].as_str(), v["text"].as_str()) else {
                 return Some((400, json!({"error": "Нужны поля project и text"})));
             };
+            if let Err(error) = chatgpt_bridge::provider::ensure_new_dispatch(project) {
+                return Some((409, json!({"error": error})));
+            }
             let title = v["title"]
                 .as_str()
                 .map(String::from)
@@ -201,15 +204,18 @@ pub(crate) fn route(
                 Ok(v) => v,
                 Err(e) => return Some(e),
             };
-            if !load_project_store()
-                .map(|db| {
-                    db.chats
-                        .iter()
-                        .any(|c| c.id == *id && c.deleted_at.is_none() && !c.archived)
-                })
-                .unwrap_or(false)
-            {
+            let db = match load_project_store() {
+                Ok(db) => db,
+                Err(error) => return Some((500, json!({"error": error}))),
+            };
+            let Some(chat) = db.chats.iter().find(|c| c.id == *id && c.deleted_at.is_none() && !c.archived) else {
                 return Some((404, json!({"error": "Чат не найден или в архиве"})));
+            };
+            let Some(project) = db.projects.iter().find(|p| p.id == chat.project_id) else {
+                return Some((404, json!({"error": "Проект не найден"})));
+            };
+            if let Err(error) = chatgpt_bridge::ensure_worker_route(project, Some(chat)) {
+                return Some((409, json!({"error": error})));
             }
             send(
                 app,

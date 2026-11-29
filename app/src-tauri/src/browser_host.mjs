@@ -16,7 +16,13 @@ if (!modules || !profile || !stateFile) {
   send({type: 'error', message: 'Нет настроек браузера чата'});
   process.exit(2);
 }
-const {chromium} = createRequire(path.join(modules, 'noop.js'))('playwright-core');
+let chromium;
+try {
+  ({chromium} = createRequire(path.join(modules, 'noop.js'))('playwright-core'));
+} catch {
+  send({type: 'error', message: 'Не удалось загрузить Playwright. Повторите установку браузера.'});
+  process.exit(2);
+}
 
 const ids = new WeakMap();
 let nextId = 1,
@@ -66,7 +72,7 @@ function normalizeUrl(input) {
 
 fs.mkdirSync(profile, {recursive: true});
 const context = await chromium.launchPersistentContext(profile, {
-  channel: 'chrome',
+  ...(process.env.NEXUS_CHROME_PATH ? {executablePath: process.env.NEXUS_CHROME_PATH} : {channel: 'chrome'}),
   headless: true,
   viewport: null,
   args: [
@@ -77,6 +83,9 @@ const context = await chromium.launchPersistentContext(profile, {
     // Only when run as root (CI containers); never on a normal macOS account.
     ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
   ],
+}).catch(() => {
+  send({type: 'error', message: 'Не удалось запустить Google Chrome. Проверьте установку Chrome и повторите попытку.'});
+  process.exit(2);
 });
 const port = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
 

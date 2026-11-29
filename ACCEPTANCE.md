@@ -1,5 +1,20 @@
 # Acceptance
 
+## ChatGPT Plan Usage and provider isolation for Windows 0.25.7
+
+| Gate | Status | Evidence |
+| --- | --- | --- |
+| 1. Official authentication | BLOCKED | The Windows sign-in screen and signed-out guard are verified. Live user consent, granted plan scope, account catalog, a completed streamed response and another request after restart still require an eligible account. The probe is available in **ChatGPT → ChatGPT Plan Usage**. |
+| 2. Product conversation | BLOCKED | The direct Product Director is gated by Gate 1. The synthetic test has no conversation history or repository access. |
+| 3. Autonomous loop | BLOCKED | No live direct Product Director has issued a handoff or reviewed a real worker result for this release. The existing Codex worker and assisted review runs are documented below. |
+| 4. Recovery and isolation | NOT_VERIFIED | Local regressions cover duplicate review dispatch, project scope, missing evidence, interrupted streams and worker Auto and manual overrides. Real OAuth refresh, revocation and recovery need Gate 1. The C7 semantic scope limitation remains. |
+| 5. Installed Agent Browser | PASS | After an NSIS update from 0.25.6, the installed app found Node 24.11.1, npm 11.6.2 and Chrome. A controlled registry 503 failed cleanly. Retry resolved and loaded Playwright MCP 0.0.85 in an isolated path containing spaces, Cyrillic and Japanese characters. Chrome opened a controlled local page, shut down and saved the tab. After a Nexus restart, the app reused the runtime with zero npm requests. |
+| 6. Provider isolation | PASS | The installed app checked bound and unbound projects and rejected Auto, explicit Codex and regeneration on product chats before recording a message. An explicitly registered worker resolved to `CODEX_WORKER`. Frontend regression tests also cover new drafts, restored chats and continuation with both blocked Product Director identities. |
+
+Automated checks passed for 38 JavaScript test files, 137 Rust unit tests, frontend formatting and the production Vite build. The installed test entrypoints are `--windows-plan-routing`, `--windows-browser` and `--windows-browser-restart` in [scripts/smoke-installed.mjs](scripts/smoke-installed.mjs). See [BLOCKERS.md](BLOCKERS.md) for the official authorization steps and Preview constraints.
+
+The unsigned x64 NSIS package `NEXUS_0.25.7_x64-setup.exe` was built with SHA-256 `30F00BD44911AEEC8042D87C84FBC83BE05AA8B1DF163C570088983B6AD9013E`.
+
 ## Standalone Chat and scope acceptance for Windows 0.25.6
 
 **Autonomous delivery: BLOCKED.** Project membership belongs to Nexus. The live [transport spike](BLOCKERS.md#standalone-chat-feasibility-for-0256) verified two ordinary standalone guest Chat turns through the in-app browser's WebMCP tools. The return payload and unattended next-turn paths for an external Nexus installation are still blocked.

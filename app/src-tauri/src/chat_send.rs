@@ -208,6 +208,7 @@ pub(crate) async fn chat_send(
         .iter()
         .find(|p| p.id == chat.project_id)
         .ok_or("Project not found")?;
+    chatgpt_bridge::ensure_worker_route(project, Some(chat))?;
     let continuation = if let Some(id) = regenerate_message_id.as_deref() {
         Some(chat_continuation::prepare_regenerate(&db, &chat_id, id)?)
     } else {

@@ -1084,10 +1084,15 @@ pub(crate) async fn handle(app: tauri::AppHandle, cfg: Config, m: Incoming) {
                 .iter()
                 .find(|c| {
                     c.id == conv.chat_id && c.project_id == pid && !c.archived && c.deleted_at.is_none()
-                })
-                .map(|c| c.title.clone());
+                });
+            if let Some(project) = db.projects.iter().find(|project| project.id == pid) {
+                if let Err(error) = chatgpt_bridge::ensure_worker_route(project, reuse) {
+                    say(&app, &cfg, &reply, &error).await;
+                    return;
+                }
+            }
             let title = match reuse {
-                Some(t) => t,
+                Some(chat) => chat.title.clone(),
                 None => {
                     let t = format!(
                         "{} · {}",

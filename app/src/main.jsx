@@ -254,6 +254,25 @@ function App() {
   // A new chat is a draft until its first message: its model, priority and executors are kept here and
   // saved to the chat when the message creates it.
   const [draftPrefs, setDraftPrefs] = useState({});
+  const [conversationRoute, setConversationRoute] = useState(null);
+  const route =
+    conversationRoute?.project === activeProject && conversationRoute?.chat === activeChat
+      ? conversationRoute
+      : null;
+  const workerComposer = !windowsCodexOnly || route?.provider === 'CODEX_WORKER';
+  const composerMode = workerComposer ? executionMode : 'discuss';
+  useEffect(() => {
+    if (!windowsCodexOnly || !activeProject) return;
+    let live = true;
+    invoke('orc_conversation_route', {projectId: activeProject, chatId: activeChat || null})
+      .then(value => live && setConversationRoute({...value, project: activeProject, chat: activeChat}))
+      .catch(
+        error => live && setConversationRoute({blocker: error, project: activeProject, chat: activeChat})
+      );
+    return () => {
+      live = false;
+    };
+  }, [activeProject, activeChat, orcOpen]);
   useEffect(() => {
     if (activeChat) setDraftPrefs({});
   }, [activeChat]);
@@ -289,12 +308,12 @@ function App() {
     quotaLeft: quotaLeftByProvider(accounts, quotaReports, statuslineReports),
     history: chatMessages,
   };
-  const routePreview = routingAdvice(chatDraft, routeOptions);
+  const routePreview = workerComposer ? routingAdvice(chatDraft, routeOptions) : null;
   const activeChatRow = chats.find(c => c.id === activeChat);
   const teamMode = activeChat
     ? activeChatRow?.teamMode || (activeChatRow?.teamEnabled ? 'team' : 'auto')
     : draftPrefs.team || 'auto';
-  const teamPreview = teamPlan(chatDraft, routeOptions, teamMode);
+  const teamPreview = workerComposer ? teamPlan(chatDraft, routeOptions, teamMode) : null;
   const [browserState, setBrowserState] = useState(null),
     [browserBusy, setBrowserBusy] = useState(false),
     [browserError, setBrowserError] = useState('');
@@ -837,7 +856,15 @@ function App() {
   // A queued message is sent when its chat is open, loaded and idle (and no agent question is waiting).
   useEffect(() => {
     const next = queue.items(activeChat)[0];
-    if (!next || chatSending || sendingRef.current || !chatsReady || historyChat !== activeChat) return;
+    if (
+      !next ||
+      !workerComposer ||
+      chatSending ||
+      sendingRef.current ||
+      !chatsReady ||
+      historyChat !== activeChat
+    )
+      return;
     if (agentQuestion?.chatId === activeChat) return;
     const timer = setTimeout(() => {
       if (sendingRef.current) return;
@@ -847,7 +874,7 @@ function App() {
     }, 700);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queue.queue, activeChat, chatSending, chatsReady, historyChat, agentQuestion]);
+  }, [queue.queue, activeChat, chatSending, chatsReady, historyChat, agentQuestion, workerComposer]);
   async function forkFrom(message, inclusive = true, followUp = '') {
     try {
       const c = await invoke('fork_chat', {
@@ -1148,6 +1175,10 @@ function App() {
       setEditing(null);
       return forkFrom(message, false, text);
     }
+    if (windowsCodexOnly && !workerComposer) {
+      if (route?.blocker) setProjectError(chatErrorMessage(route.blocker));
+      return;
+    }
     try {
       const updated = await invoke('edit_last_user_message', {
         chatId: message.chatId || activeChat,
@@ -1205,6 +1236,7 @@ function App() {
   useEffect(() => {
     if (
       chatSending ||
+      !workerComposer ||
       !pendingRequestMatches(routeOffer, {
         projectId: activeProject,
         chatId: activeChat,
@@ -1222,7 +1254,7 @@ function App() {
       setOpen(false);
       sendChat(routeOffer.text);
     }
-  }, [modelChoices, providerRows, executionMode, reasoningMode, routingPriority]);
+  }, [modelChoices, providerRows, executionMode, reasoningMode, routingPriority, workerComposer]);
   useEffect(() => {
     if (
       routeOffer &&
@@ -1257,27 +1289,9 @@ function App() {
       return;
     }
     if (sendingRef.current || filesBusy || modelSaving || (!input.trim() && !draftFiles.length)) return;
-    if (windowsCodexOnly && !activeChat && projects.some(p => p.id === activeProject && !p.system)) {
-      try {
-        const capabilities = await invoke('orc_continuation_capabilities', {projectId: activeProject});
-        if (viewRef.current.project !== activeProject || viewRef.current.chat || sendingRef.current) return;
-        const productChat =
-          capabilities.strategy === 'ASSISTED_PROJECT' ||
-          ['STANDALONE_NEW', 'CONTINUE_ACTIVE', 'PROJECT_BOUND'].includes(capabilities.routing_mode);
-        if (productChat && !capabilities.autonomous) {
-          setProjectError(
-            loc(
-              'Автоматическая работа заблокирована. Nexus пока не может получить результат из обычного чата ChatGPT.'
-            )
-          );
-          return;
-        }
-      } catch (error) {
-        if (viewRef.current.project === activeProject && !viewRef.current.chat)
-          setProjectError(String(error));
-        return;
-      }
-    }
+    return sendChat(override, continueMessageId, false, true);
+  }
+  function offerModelRoute(input, continueMessageId) {
     const mentioned =
       modelChoice === 'auto'
         ? modelChoices.find(
@@ -1295,7 +1309,7 @@ function App() {
       const advice = routingAdvice(input, routeOptions);
       if (advice.error) {
         setProjectError(advice.error);
-        return;
+        return false;
       }
       if (advice.offer) {
         setRouteOffer({
@@ -1307,12 +1321,12 @@ function App() {
           attachmentIds: draftFiles.map(f => f.id),
           replyId: replyTo?.id || null,
         });
-        return;
+        return false;
       }
       const choice = advice.choice;
       if (choice) routeApproval.current = {text: input, choice};
     }
-    return sendChat(override, continueMessageId);
+    return true;
   }
   // A request that mentions Jira, Linear, Notion… whose MCP server is not connected yet: the server is
   // added to “Agents and connections → MCP” (not signed in) and a card offers to connect it.
@@ -1333,13 +1347,35 @@ function App() {
     } catch {}
   }
 
-  async function sendChat(override, continueMessageId, regenerateAnswer = false) {
+  async function sendChat(override, continueMessageId, regenerateAnswer = false, allowRouteOffer = false) {
     const input = typeof override === 'string' ? override : chatDraft;
     // A message from the queue goes alone: the draft, its files and the quoted reply stay in the composer.
     const queued = queuedSendRef.current !== null && queuedSendRef.current === input;
     if (queued) queuedSendRef.current = null;
     const quote = queued ? null : replyTo;
-    if (modelSaving) return;
+    if (modelSaving || !activeProject || !chatsReady || sendingRef.current || filesBusy) return;
+    if (windowsCodexOnly) {
+      const sameView = () => viewRef.current.project === activeProject && viewRef.current.chat === activeChat;
+      try {
+        const currentRoute = await invoke('orc_conversation_route', {
+          projectId: activeProject,
+          chatId: activeChat || null,
+        });
+        if (!sameView() || sendingRef.current) return;
+        setConversationRoute({...currentRoute, project: activeProject, chat: activeChat});
+        if (currentRoute.provider !== 'CODEX_WORKER') {
+          if (queued) queue.add(activeChat, input, {front: true});
+          return;
+        }
+      } catch (error) {
+        if (sameView()) {
+          if (queued) queue.add(activeChat, input, {front: true});
+          setConversationRoute({blocker: error, project: activeProject, chat: activeChat});
+        }
+        return;
+      }
+    }
+    if (allowRouteOffer && !offerModelRoute(input, continueMessageId)) return;
     if (!windowsCodexOnly && !continueMessageId) offerMcp(routingText(input, chatMessages), activeChat);
     const resolved = routingAdvice(input, {
       ...routeOptions,
@@ -2666,39 +2702,41 @@ function App() {
                     </div>
                   </section>
                 )}
-                {routeOffer?.projectId === activeProject && routeOffer?.chatId === activeChat && (
-                  <section className="routing-offer" aria-label={loc('Выбор агента для задачи')}>
-                    <strong>{loc('Нужно совместимое подключение')}</strong>
-                    <p>
-                      {routeOffer.reason} {routeOffer.warning}
-                    </p>
-                    <div>
-                      <button
-                        onClick={() => {
-                          setConnectionTarget(routeOffer.preferred);
-                          setOpen(true);
-                        }}
-                      >
-                        {loc('Установить / подключить')}
-                      </button>
-                      <button
-                        disabled={!routeOffer.fallback}
-                        onClick={() => {
-                          routeApproval.current = {text: routeOffer.text, choice: routeOffer.fallback};
-                          sendChat(routeOffer.text);
-                        }}
-                      >
-                        {loc('Использовать подключённого')}
-                      </button>
-                      <button onClick={() => setRouteOffer(null)}>{loc('Отмена')}</button>
-                    </div>
-                    <small>
-                      {loc(
-                        'После подключения Nexus продолжит этот запрос, если чат и черновик не изменились.'
-                      )}
-                    </small>
-                  </section>
-                )}
+                {workerComposer &&
+                  routeOffer?.projectId === activeProject &&
+                  routeOffer?.chatId === activeChat && (
+                    <section className="routing-offer" aria-label={loc('Выбор агента для задачи')}>
+                      <strong>{loc('Нужно совместимое подключение')}</strong>
+                      <p>
+                        {routeOffer.reason} {routeOffer.warning}
+                      </p>
+                      <div>
+                        <button
+                          onClick={() => {
+                            setConnectionTarget(routeOffer.preferred);
+                            setOpen(true);
+                          }}
+                        >
+                          {loc('Установить / подключить')}
+                        </button>
+                        <button
+                          disabled={!routeOffer.fallback}
+                          onClick={() => {
+                            routeApproval.current = {text: routeOffer.text, choice: routeOffer.fallback};
+                            sendChat(routeOffer.text);
+                          }}
+                        >
+                          {loc('Использовать подключённого')}
+                        </button>
+                        <button onClick={() => setRouteOffer(null)}>{loc('Отмена')}</button>
+                      </div>
+                      <small>
+                        {loc(
+                          'После подключения Nexus продолжит этот запрос, если чат и черновик не изменились.'
+                        )}
+                      </small>
+                    </section>
+                  )}
                 <form
                   className="chat-composer"
                   onSubmit={e => {
@@ -2706,6 +2744,21 @@ function App() {
                     submitChat();
                   }}
                 >
+                  {route?.blocker && (
+                    <section className="routing-offer" role="status">
+                      {route.provider && (
+                        <strong>
+                          {route.provider === 'NATIVE_CHATGPT' ? 'ChatGPT' : 'ChatGPT Plan Usage'}
+                        </strong>
+                      )}
+                      <p>{chatErrorMessage(route.blocker)}</p>
+                      <div>
+                        <button type="button" onClick={() => setOrcOpen(true)}>
+                          {loc('Открыть настройки')}
+                        </button>
+                      </div>
+                    </section>
+                  )}
                   {replyTo && (
                     <div className="reply-preview">
                       <div>
@@ -2790,7 +2843,7 @@ function App() {
                         title={loc('План задачи: этапы по тексту запроса, без отправки')}
                         aria-label={loc('План задачи')}
                         aria-expanded={planOpen}
-                        disabled={!activeProject || chatSending}
+                        disabled={!activeProject || chatSending || !workerComposer}
                         onClick={() => setPlanOpen(v => !v)}
                       >
                         <ListChecks size={18} />
@@ -2802,7 +2855,7 @@ function App() {
                         connections={providerRows}
                         task={classifyTask(chatDraft, draftFiles.length > 0, routeOptions)}
                         reasoningMode={reasoningMode}
-                        disabled={chatSending || modelSaving || !activeProject}
+                        disabled={chatSending || modelSaving || !activeProject || !workerComposer}
                         busy={modelsBusy}
                         onRefresh={loadChatModels}
                         onChange={e => saveModelChoice(e.target.value)}
@@ -2934,21 +2987,21 @@ function App() {
                       <CustomSelect
                         aria-label={loc('Режим работы')}
                         title={
-                          executionMode === 'auto'
+                          composerMode === 'auto'
                             ? loc(
                                 'Выполнение без разрешений: агент меняет файлы, запускает команды и работает в браузере чата без вопросов; проверки проекта запускаются сами. Действия в вашем Chrome со входами всё равно подтверждаются.'
                               )
-                            : executionMode === 'execute'
+                            : composerMode === 'execute'
                               ? loc(
                                   'Выполнение: агент меняет файлы и запускает команды с вашим подтверждением, затем Nexus предлагает запустить проверки проекта (тесты, линтер, типы) — тоже с подтверждением'
                                 )
                               : loc('Обсуждение: агент отвечает и читает файлы, ничего не меняя')
                         }
                         className={
-                          'reasoning-mode execution-mode' + (executionMode === 'auto' ? ' is-auto' : '')
+                          'reasoning-mode execution-mode' + (composerMode === 'auto' ? ' is-auto' : '')
                         }
-                        value={executionMode}
-                        disabled={chatSending}
+                        value={composerMode}
+                        disabled={chatSending || !workerComposer}
                         onChange={e => setExecutionMode(e.target.value)}
                       >
                         <option value="discuss">{loc('Обсуждение')}</option>
@@ -3014,7 +3067,7 @@ function App() {
                       </button>
                     )}
                   </div>
-                  {planOpen && (
+                  {planOpen && workerComposer && (
                     <ComposerPlan
                       task={chatDraft}
                       workspace={workspace}
@@ -3025,11 +3078,17 @@ function App() {
                       }}
                     />
                   )}
-                  <TeamPlanPreview
-                    plan={teamPreview}
-                    integrator={modelChoices.find(m => m.id === routePreview.choice)?.label || loc('Авто')}
-                  />
-                  <RoutingPreview route={routePreview} models={modelChoices} draft={chatDraft} />
+                  {workerComposer && (
+                    <>
+                      <TeamPlanPreview
+                        plan={teamPreview}
+                        integrator={
+                          modelChoices.find(m => m.id === routePreview.choice)?.label || loc('Авто')
+                        }
+                      />
+                      <RoutingPreview route={routePreview} models={modelChoices} draft={chatDraft} />
+                    </>
+                  )}
                   {modelLoadError && (
                     <small className="model-load-error" role="status">
                       {modelLoadError}

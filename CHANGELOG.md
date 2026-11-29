@@ -4,6 +4,9 @@ Short history of NEXUS Desktop. The original per-version notes (in Russian) are 
 
 ## Unreleased
 
+- Windows 0.25.7 isolates Product Director routing from Codex model selection. An unavailable product provider leaves the draft in place and shows its blocker. Registered workers and imported Codex sessions retain their execution route.
+- Adds a separate ChatGPT Plan Usage sign-in and synthetic Responses API test for Windows. Live account verification is required before enabling the direct Product Director or its review loop.
+- Fixes Windows Agent Browser setup by reusing native Node/npm discovery and the installed Google Chrome. The pinned Playwright runtime is installed on demand without downloading Chrome.
 - Windows 0.25.6 makes both native Chat links optional in local bridge configuration. The standalone Chat feasibility report records browser submission and completion, and the unverified external return path. Assisted runs require an explicit write list and stop for human review when Git shows a scope violation.
 - Windows 0.25.5 can save a ChatGPT Project link before a native chat exists and shows the transport blocker for autonomous use. The assisted Codex scheduler selects from the account's live model catalog using Nexus's server-side policy and the worker's explicit model preference.
 - The fork’s Windows build uses the NEXUS name in the app and installer and offers Codex as its only execution provider.

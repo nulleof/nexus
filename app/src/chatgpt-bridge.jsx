@@ -6,6 +6,7 @@ import {CustomSelect} from './custom-select.jsx';
 import {PermissionCard} from './permission-card.jsx';
 import {QuestionCard} from './chat-extras.jsx';
 import {ContinuationHistory, ProjectBinding, ProjectContinuation} from './chatgpt-continuation.jsx';
+import {ChatGptPlanProbe} from './chatgpt-plan-probe.jsx';
 import {loc} from './i18n.js';
 import './chatgpt-bridge.css';
 
@@ -205,6 +206,7 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
           )}
         </p>
       )}
+      {windowsCodexOnly && <ChatGptPlanProbe />}
       {error && (
         <p role="alert" className="orc-error">
           {error}

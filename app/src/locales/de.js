@@ -1,5 +1,35 @@
 // German interface strings. Keys are the Russian source strings.
 export default {
+  'Открыть настройки': 'Einstellungen öffnen',
+  'Сначала подтвердите работу ChatGPT Plan Usage в установленном Nexus.':
+    'Prüfe zuerst ChatGPT Plan Usage in der installierten Nexus-App.',
+  'ChatGPT не предоставил доступ к плану. Проверьте согласие и выбранный аккаунт.':
+    'ChatGPT hat den Tarifzugriff nicht gewährt. Prüfe die Einwilligung und das ausgewählte Konto.',
+  'Для этого аккаунта или рабочего пространства ChatGPT Plan Usage недоступен.':
+    'ChatGPT Plan Usage ist für dieses Konto oder diesen Arbeitsbereich nicht verfügbar.',
+  'Войдите через ChatGPT снова.': 'Melde dich erneut mit ChatGPT an.',
+  'Достигнут лимит ChatGPT. Проверьте расход в настройках.':
+    'Das ChatGPT-Limit ist erreicht. Prüfe die Nutzung in den Einstellungen.',
+  'Проверка ChatGPT Plan Usage не завершилась ({0}).':
+    'Der Test für ChatGPT Plan Usage wurde nicht abgeschlossen ({0}).',
+  'Проверка отправляет в OpenAI одну тестовую фразу и использует лимит вашего плана ChatGPT.':
+    'Der Test sendet einen Beispielsatz an OpenAI und nutzt dein ChatGPT-Kontingent.',
+  'Завершите вход и подтвердите доступ к плану в системном браузере.':
+    'Schließe die Anmeldung ab und erlaube den Tarifzugriff im Systembrowser.',
+  'Доступ к плану ChatGPT предоставлен.': 'Zugriff auf den ChatGPT-Tarif gewährt.',
+  'Доступ к плану ChatGPT не подтверждён.': 'Der Zugriff auf den ChatGPT-Tarif wurde noch nicht bestätigt.',
+  'Продолжить с ChatGPT': 'Mit ChatGPT fortfahren',
+  'Загрузить модели': 'Modelle laden',
+  'Обновить доступ': 'Zugriff erneuern',
+  'Управление лимитами': 'Nutzung verwalten',
+  'Подтвердить отключение': 'Trennung bestätigen',
+  'Выйти из ChatGPT': 'Von ChatGPT abmelden',
+  'Вход в Nexus сброшен. Отзыв доступа проверьте в настройках ChatGPT.':
+    'Nexus hat das Konto lokal abgemeldet. Prüfe den Widerruf in den ChatGPT-Einstellungen.',
+  'Модель ChatGPT': 'ChatGPT-Modell',
+  'Отправить тестовый запрос': 'Testanfrage senden',
+  'Модель в ответе: {0}': 'Gemeldetes Modell: {0}',
+  'Модель в ответе не указана. Запрошена {0}.': 'Kein Modell gemeldet. Angefragt: {0}.',
   'Ссылка на разговор ChatGPT (необязательно для проекта)': 'ChatGPT-Chatlink (für Projekte optional)',
   'Добавить основной разговор ChatGPT': 'Hauptchat in ChatGPT hinzufügen',
   'Я проверил проект в ChatGPT': 'Ich habe das Projekt in ChatGPT geprüft',

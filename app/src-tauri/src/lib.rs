@@ -26,6 +26,8 @@ mod chat_stream;
 mod chat_variants;
 mod chat_worktree;
 mod chatgpt_bridge;
+#[cfg(windows)]
+mod chatgpt_plan_probe;
 mod claude_usage;
 mod custom_acp;
 mod custom_agents;
@@ -359,6 +361,17 @@ pub fn run() {
             chatgpt_bridge::orc_bind,
             chatgpt_bridge::orc_bind_project,
             chatgpt_bridge::orc_continuation_capabilities,
+            chatgpt_bridge::provider::orc_conversation_route,
+            #[cfg(windows)]
+            chatgpt_plan_probe::chatgpt_plan_status,
+            #[cfg(windows)]
+            chatgpt_plan_probe::chatgpt_plan_authorize,
+            #[cfg(windows)]
+            chatgpt_plan_probe::chatgpt_plan_models,
+            #[cfg(windows)]
+            chatgpt_plan_probe::chatgpt_plan_test,
+            #[cfg(windows)]
+            chatgpt_plan_probe::chatgpt_plan_disconnect,
             chatgpt_bridge::orc_open_project,
             chatgpt_bridge::orc_open_review_files,
             chatgpt_bridge::orc_confirm_continuation,

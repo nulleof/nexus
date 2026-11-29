@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const source = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
 const handler = sliceBetween(
   source,
-  'async function sendChat(override,continueMessageId,regenerateAnswer=false){',
+  'async function sendChat(override,continueMessageId,regenerateAnswer=false,allowRouteOffer=false){',
   'async function addProject(){'
 );
 function fixture({chat = '', fail = false} = {}) {
@@ -74,6 +74,7 @@ function fixture({chat = '', fail = false} = {}) {
     setChatSending: v => (state.sending = v),
     setProjectError: v => (state.error = v),
     setChatTrace: () => {},
+    setConversationRoute: v => (state.route = v),
     setChatDraft: v => (state.draft = typeof v === 'function' ? v(state.draft) : v),
     setChats: () => {},
     setActiveChat: () => {},
@@ -159,35 +160,35 @@ console.log(
   'Chat send: automatic creation, duplicate submission, response, failure and conversation ownership passed.'
 );
 
-for (const capabilities of [
-  {strategy: 'ASSISTED_PROJECT', routing_mode: 'AUTO', autonomous: false},
-  {strategy: 'ASSISTED_EXISTING', routing_mode: 'STANDALONE_NEW', autonomous: false},
+for (const route of [
+  {provider: 'NATIVE_CHATGPT', blocker: 'NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE'},
+  {provider: 'CHATGPT_PLAN_DIRECT', blocker: 'CHATGPT_PLAN_DIRECT_FEASIBILITY_UNVERIFIED'},
 ]) {
-  const f = fixture();
-  f.ctx.windowsCodexOnly = true;
-  f.ctx.projects = [{id: 'project'}];
-  const invoke = f.ctx.invoke;
-  f.ctx.invoke = async (name, args) => {
-    if (name === 'orc_continuation_capabilities') {
+  for (const [chat, args] of [
+    ['', [undefined, undefined, false, true]],
+    ['restored', []],
+    ['restored', ['Продолжить', 'answer']],
+    ['restored', ['Hello', 'answer', true]],
+  ]) {
+    const f = fixture({chat});
+    f.ctx.windowsCodexOnly = true;
+    f.ctx.invoke = async (name, args) => {
+      assert.equal(name, 'orc_conversation_route');
       assert.equal(args.projectId, 'project');
-      return capabilities;
-    }
-    return invoke(name, args);
-  };
-  vm.runInContext(
-    sliceBetween(
-      source,
-      'async function submitChat(override,continueMessageId){',
-      'async function offerMcp('
-    ),
-    f.ctx
-  );
-  await f.ctx.submitChat();
-  assert.equal(f.state.draft, 'Hello');
-  assert.equal(f.calls.length, 0);
-  assert.match(f.state.error, /заблокирована/);
+      assert.equal(args.chatId, chat || null);
+      f.calls.push(name);
+      return route;
+    };
+    await f.ctx.sendChat(...args);
+    assert.equal(f.state.draft, 'Hello');
+    assert.deepEqual(f.calls, ['orc_conversation_route']);
+    assert.equal(f.state.route.blocker, route.blocker);
+    assert.equal(f.state.messages.length, 0);
+  }
 }
-console.log('Windows product draft: a blocked transport keeps the draft and starts no Codex chat.');
+console.log(
+  'Windows product chat: draft, restored chat, continue and retry are gated before worker routing.'
+);
 
 {
   const f = fixture();

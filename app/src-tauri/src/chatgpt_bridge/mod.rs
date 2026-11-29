@@ -2,6 +2,7 @@ mod commands;
 mod continuation;
 mod files;
 mod protocol;
+pub(crate) mod provider;
 mod scope;
 mod state;
 #[cfg(test)]
@@ -21,6 +22,7 @@ use std::sync::{LazyLock, Mutex};
 use tauri::AppHandle;
 
 pub(crate) use worker::WorkerTurn;
+pub(crate) use provider::{ensure_worker_route, ProductDirector};
 static STORE: Mutex<()> = Mutex::new(());
 static LIVE: LazyLock<Mutex<HashMap<String, PathBuf>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static PREPARED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));

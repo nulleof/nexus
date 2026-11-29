@@ -125,3 +125,14 @@ try {
     let path = path.trim_end_matches(['\r', '\n']);
     Ok((!path.is_empty()).then(|| path.into()))
 }
+pub(crate) fn random_bytes<const N: usize>() -> Result<[u8; N], String> {
+    use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+    let mut bytes = [0; N];
+    let result = unsafe {
+        BCryptGenRandom(std::ptr::null_mut(), bytes.as_mut_ptr(), N as u32, BCRYPT_USE_SYSTEM_PREFERRED_RNG)
+    };
+    if result != 0 {
+        return Err("Windows could not generate secure random bytes".into());
+    }
+    Ok(bytes)
+}
