@@ -29,7 +29,7 @@ Use a unique message ID per project and a unique task ID per goal. Repeated mess
 
 | Type | Payload |
 | --- | --- |
-| CREATE_GOAL | `{objective, scope, constraints?, criteria:[{id, description, method, evidence}]}`. Requires a new goal ID. |
+| CREATE_GOAL | `{objective, scope, write_paths?, constraints?, criteria:[{id, description, method, evidence}]}`. Requires a new goal ID. |
 | ASSIGN_TASK, REQUEST_REWORK | `{worker_id, prompt, depends_on?, evidence_paths?}`. Require goal and task IDs, plus owner approval. Rework follows a failed review and uses the existing worker. A rework command can be followed by additional assignments in the same batch. |
 | REQUEST_FILE, REQUEST_DIRECTORY, LIST_FILES | `{paths:[...]}`. Repository-relative file or directory paths. The `req:` prefix works inside the paths array. Use `.` for a bounded root listing. |
 | REQUEST_ARTIFACT, SEND_FILE, SAVE_ARTIFACT | `{id}`. Use a staged artifact ID in the same project and goal. |
@@ -38,6 +38,8 @@ Use a unique message ID per project and a unique task ID per goal. Repeated mess
 | SUBMIT_REVIEW, ACCEPT_GOAL | `{revision, criteria:[{id,status,reason,evidence?}]}`. Exactly one row per criterion. Cite repository evidence from the current review package for each PASS. |
 
 Outcomes are `PENDING`, `PASS`, `FAIL`, `BLOCKED` and `HUMAN_REQUIRED`. Native Codex turns emit progress and terminal events directly through the App Server. Worker prose supplies evidence and never decides Product Goal acceptance.
+
+`write_paths` lists exact forward-slash repository-relative file paths. The visible owner approval covers this list for all iterations. An empty list selects read-only dispatch. A legacy contract can be loaded without the field. New execution requires an explicit list. The first run in a checkout records its clean Git baseline. A scope mismatch or an unverifiable audit requires human review and prevents staging a review handoff.
 
 ## Assisted project review
 

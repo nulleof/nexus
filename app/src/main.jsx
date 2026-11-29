@@ -1261,10 +1261,13 @@ function App() {
       try {
         const capabilities = await invoke('orc_continuation_capabilities', {projectId: activeProject});
         if (viewRef.current.project !== activeProject || viewRef.current.chat || sendingRef.current) return;
-        if (capabilities.strategy === 'ASSISTED_PROJECT' && !capabilities.autonomous) {
+        const productChat =
+          capabilities.strategy === 'ASSISTED_PROJECT' ||
+          ['STANDALONE_NEW', 'CONTINUE_ACTIVE', 'PROJECT_BOUND'].includes(capabilities.routing_mode);
+        if (productChat && !capabilities.autonomous) {
           setProjectError(
             loc(
-              'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.'
+              'Автоматическая работа заблокирована. Nexus пока не может получить результат из обычного чата ChatGPT.'
             )
           );
           return;

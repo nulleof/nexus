@@ -159,7 +159,10 @@ console.log(
   'Chat send: automatic creation, duplicate submission, response, failure and conversation ownership passed.'
 );
 
-{
+for (const capabilities of [
+  {strategy: 'ASSISTED_PROJECT', routing_mode: 'AUTO', autonomous: false},
+  {strategy: 'ASSISTED_EXISTING', routing_mode: 'STANDALONE_NEW', autonomous: false},
+]) {
   const f = fixture();
   f.ctx.windowsCodexOnly = true;
   f.ctx.projects = [{id: 'project'}];
@@ -167,7 +170,7 @@ console.log(
   f.ctx.invoke = async (name, args) => {
     if (name === 'orc_continuation_capabilities') {
       assert.equal(args.projectId, 'project');
-      return {strategy: 'ASSISTED_PROJECT', autonomous: false};
+      return capabilities;
     }
     return invoke(name, args);
   };
@@ -183,8 +186,8 @@ console.log(
   assert.equal(f.state.draft, 'Hello');
   assert.equal(f.calls.length, 0);
   assert.match(f.state.error, /заблокирована/);
-  console.log('Bound Windows project: blocked transport keeps the draft and starts no Codex chat.');
 }
+console.log('Windows product draft: a blocked transport keeps the draft and starts no Codex chat.');
 
 {
   const f = fixture();

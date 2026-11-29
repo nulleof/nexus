@@ -2,6 +2,7 @@ mod commands;
 mod continuation;
 mod files;
 mod protocol;
+mod scope;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -162,10 +163,12 @@ pub fn orc_pending(project_id: String) -> Result<serde_json::Value, String> {
 
 #[derive(Deserialize)]
 pub struct Settings {
+    #[serde(default)]
     conversation: String,
     extra_high_attested: bool,
     account_id: String,
     reasoning_mode: Option<String>,
+    routing_mode: Option<continuation::RoutingMode>,
     run_minutes: u64,
     max_workers: usize,
     max_iterations: usize,
@@ -186,7 +189,7 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         return Err("Execution limits are out of range".into());
     }
     transaction(&project_id, |state| {
-        let url = if settings.conversation.trim().is_empty() && state.native_project.is_some() {
+        let url = if settings.conversation.trim().is_empty() {
             state.conversation.clone()
         } else {
             Some(conversation(&settings.conversation)?)
@@ -227,6 +230,9 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         state.account_id = settings.account_id;
         if settings.reasoning_mode.is_some() {
             state.reasoning_mode = settings.reasoning_mode;
+        }
+        if let Some(mode) = settings.routing_mode {
+            state.routing_mode = mode;
         }
         state.run_minutes = settings.run_minutes;
         state.max_workers = settings.max_workers;
@@ -418,6 +424,7 @@ pub fn orc_control(
         }
         match action.as_str() {
             "approve" if goal.state == GoalState::Discussion => {
+                goal.contract.approved_write_paths()?;
                 goal.approved_at = Some(unix_seconds());
                 goal.state = GoalState::Approved;
             }

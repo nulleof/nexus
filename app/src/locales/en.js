@@ -4,8 +4,11 @@ export default {
     'ChatGPT conversation link (optional for projects)',
   'Добавить основной разговор ChatGPT': 'Add primary ChatGPT conversation',
   'Я проверил проект в ChatGPT': 'I checked the project in ChatGPT',
-  'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.':
-    'Automation is blocked. Nexus has no connection for sending messages and receiving replies in this ChatGPT project.',
+  'Автоматическая работа заблокирована. Nexus пока не может получить результат из обычного чата ChatGPT.':
+    'Automation is blocked. Nexus cannot yet receive results from regular ChatGPT conversations.',
+  'Файлы, разрешённые для изменения': 'Files approved for changes',
+  'Изменение файлов запрещено': 'File changes are prohibited',
+  'Нужен список файлов, разрешённых для изменения': 'A list of files approved for changes is required',
   'Я отправил подготовленные вложения в этот разговор':
     'I sent the prepared attachments in this conversation',
   'Открыть проект ChatGPT': 'Open ChatGPT project',

@@ -116,7 +116,7 @@ fn project_link_is_sufficient_to_save_identity_and_attach_conversation_later() {
     assert!(!state.continuation_capabilities().autonomous);
     assert_eq!(
         state.continuation_capabilities().blocked_reason,
-        Some("NATIVE_PROJECT_TRANSPORT_UNAVAILABLE")
+        Some("NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE")
     );
 
     let mut restored: Bridge = serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
@@ -172,6 +172,24 @@ fn queued_capsule_is_exact_deterministic_and_survives_a_restart() {
         state.conversations.last().unwrap().native_url.as_deref(),
         Some(FIRST_REVIEW)
     );
+}
+
+#[test]
+fn legacy_project_keeps_bindings_and_history_without_granting_an_implicit_write_scope() {
+    use super::continuation::RoutingMode;
+    let original = project_pending();
+    let mut saved = serde_json::to_value(&original).unwrap();
+    saved.as_object_mut().unwrap().remove("routing_mode");
+    saved["goals"][0].as_object_mut().unwrap().remove("scope_baselines");
+    saved["goals"][0]["contract"].as_object_mut().unwrap().remove("write_paths");
+    let restored: Bridge = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored.routing_mode, RoutingMode::Auto);
+    assert_eq!(restored.conversation, original.conversation);
+    assert_eq!(restored.active_conversation, original.active_conversation);
+    assert_eq!(restored.conversations.len(), original.conversations.len());
+    assert_eq!(restored.native_project.unwrap().url, original.native_project.unwrap().url);
+    assert!(restored.goals[0].scope_baselines.is_empty());
+    assert!(restored.goals[0].contract.approved_write_paths().is_err());
 }
 
 #[test]
@@ -283,7 +301,7 @@ fn proposed() -> Bridge {
     let goal = message(
         "CREATE_GOAL",
         json!({
-            "objective":"Implement a calculator","scope":"calculator.mjs",
+            "objective":"Implement a calculator","scope":"calculator.mjs","write_paths":["calculator.mjs"],
             "criteria":[{"id":"AC01","description":"Addition works","method":"node --test","evidence":"test output"},
                 {"id":"AC02","description":"Multiplication works","method":"node --test","evidence":"test output"}]
         }),

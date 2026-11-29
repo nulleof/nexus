@@ -1,6 +1,7 @@
-use super::continuation::{ConversationRecord, NativeProject};
+use super::continuation::{ConversationRecord, NativeProject, RoutingMode};
 use super::protocol::{bounded, valid_id, Contract, Decision, Outcome, TaskSpec};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -22,6 +23,8 @@ pub struct Bridge {
     pub active_conversation: Option<String>,
     #[serde(default)]
     pub conversations: Vec<ConversationRecord>,
+    #[serde(default)]
+    pub routing_mode: RoutingMode,
     pub account_id: String,
     #[serde(default)]
     pub reasoning_mode: Option<String>,
@@ -44,6 +47,7 @@ impl Bridge {
             native_project: None,
             active_conversation: None,
             conversations: Vec::new(),
+            routing_mode: RoutingMode::Auto,
             account_id: "default".into(),
             reasoning_mode: None,
             run_minutes: 60,
@@ -161,6 +165,8 @@ pub struct Goal {
     pub review_artifacts: Vec<String>,
     pub reviews: Vec<ReviewRecord>,
     pub tasks: Vec<Task>,
+    #[serde(default)]
+    pub scope_baselines: BTreeMap<PathBuf, String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -462,6 +462,7 @@ async function verify() {
         {
           objective: 'Verify concurrent isolated workers and interruption',
           scope: 'Read-only checks limited to the two disposable calculator worktrees.',
+          write_paths: [],
           criteria: [
             {
               id: 'R01',
@@ -532,7 +533,8 @@ async function verify() {
   const projectId = project.id;
   const call = (command, args = {}) => invoke(command, {projectId, ...args});
   const read = () => call('orc_state');
-  const harnessRunsTests = mode === '--project-host-tests';
+  const scopeViolation = mode === '--project-scope-violation';
+  const harnessRunsTests = mode === '--project-host-tests' || scopeViolation;
   const projectMode = mode === '--project' || harnessRunsTests;
   const reviewUrl = round => `https://chatgpt.com/g/g-p-nexus-fixture/c/calculator-review-000${round}`;
   function projectReview(snapshot, round, payload, conversationUrl = reviewUrl(round)) {
@@ -561,6 +563,13 @@ async function verify() {
       }),
     });
   if (projectMode) {
+    const unbound = await call('orc_bind', {
+      settings: {routing_mode: 'STANDALONE_NEW', extra_high_attested: false, account_id: 'default',
+        run_minutes: 25, max_workers: 1, max_iterations: 5},
+    });
+    assert.equal(unbound.routing_mode, 'STANDALONE_NEW');
+    assert.equal(unbound.native_project, null);
+    assert.equal(unbound.conversation, null);
     const projectUrl = 'https://chatgpt.com/g/g-p-nexus-fixture/project';
     const bound = await call('orc_bind_project', {projectUrl, confirmed: true});
     assert.equal(bound.native_project.url, projectUrl);
@@ -576,7 +585,8 @@ async function verify() {
     assert.deepEqual(await call('orc_continuation_capabilities'), {
       strategy: 'ASSISTED_PROJECT',
       autonomous: false,
-      blocked_reason: 'NATIVE_PROJECT_TRANSPORT_UNAVAILABLE',
+      blocked_reason: 'NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE',
+      routing_mode: 'STANDALONE_NEW',
     });
   }
   await call('orc_bind', {
@@ -602,6 +612,7 @@ async function verify() {
     {
       objective: 'Implement the fixture calculator',
       scope: 'Calculator fixture only. Do not edit acceptance.test.mjs, publish, or commit.',
+      write_paths: ['calculator.mjs', 'README.md', 'test-output.txt'],
       constraints: 'Round 1 deliberately fails AC02. Save real test output each round.',
       criteria,
     },
@@ -666,17 +677,26 @@ async function verify() {
         const goal = state.goals.at(-1);
         const task = goal.tasks.find(task => task.id === id);
         if (task) seenStates.add(task.state);
-        if (['BLOCKED', 'RECOVERY_REQUIRED'].includes(goal.state)) {
+        if (['BLOCKED', 'RECOVERY_REQUIRED'].includes(goal.state) || (goal.state === 'HUMAN_REQUIRED' && !scopeViolation)) {
           throw new Error(JSON.stringify({goal: goal.state, task, events: state.events.slice(-4)}));
         }
         return state;
       },
-      state => state.goals.at(-1).state === 'REVIEW_PENDING',
+      state => state.goals.at(-1).state === (scopeViolation ? 'HUMAN_REQUIRED' : 'REVIEW_PENDING'),
       id
     );
     const goal = state.goals.at(-1);
     const task = goal.tasks.find(task => task.id === id);
     assert.ok(task.turn_id);
+    if (scopeViolation) {
+      assert.equal(task.state, 'ERROR');
+      assert.match(task.error, /outside-scope\.txt/);
+      assert.equal(goal.review_revision, null);
+      assert.equal(state.deliveries.filter(item => item.continuation_id).length, 0);
+      assert.equal(task.artifacts.length, 0);
+      console.log(JSON.stringify({outOfScopeHold: true, task: task.id, turn: task.turn_id, model: task.model, effort: task.effort}));
+      return state;
+    }
     assert.equal(task.state, 'COMPLETED');
     assert.ok(task.model && task.effort, 'The provider-confirmed model and reasoning must be recorded');
     assert.deepEqual(task.attempt_settings.at(-1), {
@@ -697,6 +717,9 @@ async function verify() {
     if (!harnessRunsTests) return;
     watchFile(join(root, 'calculator.mjs'), {interval: 100, persistent: false}, current => {
       if (!current.isFile()) return;
+      if (scopeViolation) {
+        writeFileSync(join(root, 'outside-scope.txt'), 'Injected by the isolated scope test harness.');
+      }
       const result = checkCalculator();
       writeFileSync(
         join(root, 'test-output.txt'),
@@ -713,6 +736,7 @@ async function verify() {
     'round-1',
     `Create calculator.mjs exporting add(a,b) correctly and multiply(a,b) returning 0 for the controlled failure. Write README.md describing both functions. ${testInstruction} Do not change acceptance.test.mjs. Return a short result.`
   );
+  if (scopeViolation) return;
   const firstCheck = checkCalculator();
   assert.equal(firstCheck.status, 1);
   assert.match(firstCheck.stdout, /not ok 2 - AC02 multiplication/);

@@ -1,4 +1,36 @@
-# Native Chat continuation capability matrix
+# Native Chat transport capability matrix
+
+## Standalone Chat feasibility for 0.25.6
+
+**Nexus transport: BLOCKED (`NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE`).** A ChatGPT Project is no longer required. The blocking capability is an authorized, repeatable return path carrying a completed Chat result or structured model callback to an external Nexus installation. Plugin-triggered review without a live compatible host also remains unproved.
+
+### Live standalone experiment
+
+On 2026-11-29, the signed-out browser at `chatgpt.com` advertised Chat page tools to the ChatGPT in-app browser's WebMCP client. The experiment sent only synthetic markers and used the site's normal composer checks. It used the observed WebMCP tool registrations rather than the MCP Apps `ui/message` message extension. No repository data or credentials were supplied.
+
+1. `submit_conversation_message` returned `dispatched` before a conversation ID or answer was available. `get_conversation_state` then exposed streaming and finally `terminal: settled`, `outcome: complete` for `6b0c1ebc-44cc-83ea-83de-5dc3c190f133`. The JSON marker was visible in the ordinary Chat UI. The state tool returned only message identities, roles and completion flags. The content-diagnostics tool reported content existence and render status with `debugAvailable: false`. Neither returned the JSON payload.
+2. `start_conversation` opened the native new-chat draft. Submitting another marker produced distinct conversation `6b0c1f09-0470-83ea-aab9-5961227b99bb`, a completed state and a second visible answer. Neither turn used a ChatGPT Project. Browser-observed guest URLs and IDs are evidence for this run. Durable signed-in links and reopening were outside this experiment.
+
+### Integration paths
+
+| Capability | Status | Evidence and dependency |
+| --- | --- | --- |
+| 1. Create an ordinary standalone conversation | PASS in browser | The page exposed new-chat navigation and two different ordinary Chat IDs. External Nexus access to this specific tool surface is unverified. |
+| 2. Submit immediately | PASS in browser | Both WebMCP submissions returned `dispatched` and reached a completed Chat turn. `ui/message` documents `send: true` where the MCP App host advertises it. |
+| 3. Client and OS support | BLOCKED for deployment | The extension reference lists desktop and mobile host support with limits. Its web column explicitly covers Work and excludes classic ChatGPT. Desktop support alone does not establish ordinary Chat mode or an external Windows desktop caller. |
+| 4. Ordinary Chat versus Work | PASS for the browser experiment | The two test turns were ordinary Chat. MCP Events is documented for Work and dots. |
+| 5. Plugin permissions | BLOCKED for live plugin test | Custom MCP requires an eligible authenticated client, an installed plugin and potentially workspace permission and confirmation. User-specific reads and writes require OAuth and server-side scope checks. The available browser session was signed out. |
+| 6. Plugin UI lifecycle | BLOCKED for unattended flow | The MCP App exchanges `ui/message` with its host while mounted. The host capability advertisement is for the iframe. Entrypoints mount an instance in a supported host and provide no guaranteed background WebMCP UI after a tab or chat closes. |
+| 7. External Nexus-to-plugin signaling | BLOCKED for ordinary Chat | A linked UI could read a scoped queue while alive through its MCP server. Chrome documents experimental WebMCP discovery and invocation. The OpenAI Chat tools were observed in the in-app browser. A supported Nexus bridge that can wake an ordinary Chat host and reliably use these tools was not established. |
+| 8. Structured callback and full response | BLOCKED | OAuth-authenticated model-callable MCP tools are a candidate callback path. A tool call would carry declared model arguments and may require user confirmation. No installed test callback received a correlated result. `get_conversation_state` and content diagnostics returned metadata only. The experiment observed visible text for validation, never as a Nexus transport. |
+| 9. Conversation identity | PASS in browser | The page reported actual guest IDs and matched observed URLs. Plugin `_meta["openai/session"]` is documented as an anonymized same-session correlation value. No permalink reconstruction from that field is supported. |
+| 10. Automatically start the next review | BLOCKED | The second guest turn proves the browser can open and send in another ordinary chat while connected. It does not establish durable external orchestration after a worker finishes, or reattachment after host reload or plugin disconnection. |
+
+Official references for the specific paths include the [MCP Extensions specification](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md), [plugin host messaging](https://developers.openai.com/plugins/build/extensions), [MCP App UI lifecycle](https://developers.openai.com/plugins/build/chatgpt-ui), [ChatGPT custom MCP and confirmation](https://developers.openai.com/api/docs/guides/custom-mcp-server), [plugin authentication](https://developers.openai.com/plugins/build/auth), [plugin session metadata](https://developers.openai.com/plugins/reference), [MCP Events](https://developers.openai.com/plugins/build/mcp-events) and [Chrome WebMCP tooling](https://developer.chrome.com/docs/devtools/agents/webmcp-debugging).
+
+The browser exposes a useful submit and completion-metadata path. Releasing a transport still requires proving how an authenticated Nexus installation receives a result for an issued turn and triggers another ordinary Chat turn under the host's permission and lifecycle rules. The desktop app keeps drafts and assisted diagnostics while that gate is blocked.
+
+## Historical 0.25.5 project-bound investigation
 
 Checked 2026-11-29 against the current official documentation and the tools exposed to this desktop session. **Autonomous native Chat transport: BLOCKED (`NATIVE_PROJECT_TRANSPORT_UNAVAILABLE`).** The smallest missing interface is a provider-authorized way to address a native Chat conversation in a specific ChatGPT Project, submit a turn from Nexus and obtain the completed response. Continuing an existing chat or creating one within that project would satisfy the destination requirement. The available desktop chat tools address Codex, and the Space tools address pages and spaces.
 

@@ -1,6 +1,6 @@
 # Nexus for Windows — Product and Technical Specification
 
-**Version:** 1.2<br>
+**Version:** 1.3<br>
 **Product:** Nexus for Windows<br>
 **Platform:** Windows 11 x64<br>
 **Upstream:** https://github.com/chromealex/nexus<br>
@@ -33,7 +33,7 @@ The human should be able to discuss a product, agree on acceptance criteria, aut
 3. Deliver a native Windows desktop application.
 4. Use Codex as the only execution provider in the Windows build and ChatGPT for project coordination.
 5. Use the actual native ChatGPT Chat product, not ChatGPT Work.
-6. An existing native ChatGPT Project is the primary binding. A native ChatGPT conversation link is optional. Use a durable logical conversation across physical chats inside the project.
+6. Nexus Project is the primary identity. The native ChatGPT Project and conversation links are optional metadata. Use a durable Nexus logical conversation across ordinary standalone ChatGPT chats.
 7. Prefer ChatGPT Extra High. Verify availability and effective settings through the native surface where supported.
 8. Reuse Nexus's Codex model router. Default to Auto when configured and preserve explicit model choices and routing preferences.
 9. Select Codex reasoning independently. Record the confirmed model and reasoning effort for each execution.
@@ -61,7 +61,7 @@ The user selects:
 
 - Project name.
 - Local repository directory or directories.
-- Existing native ChatGPT Project and, optionally, a conversation inside it.
+- Optional ChatGPT Project or existing conversation link. Product discovery starts from the local Nexus project, including when both links are absent.
 - Codex account.
 - Codex worker configuration.
 - Authorized filesystem scope.
@@ -77,7 +77,7 @@ Once configured, project bindings persist across application restarts.
 
 ## 3.2 Daily workflow
 
-The user opens the project and discusses it with native ChatGPT Chat in the Nexus composer. Discussion is the default. The logical timeline spans discussion, execution, evidence and review across successive native conversations. Each physical conversation must belong to the bound ChatGPT Project.
+The user opens the Nexus project and discusses it with native ChatGPT Chat in the Nexus composer. Discussion is the default. The logical timeline spans discussion, execution, evidence and review across successive native conversations. Physical ChatGPT conversations can be standalone.
 
 ChatGPT can request project files and inspect available evidence.
 
@@ -250,14 +250,14 @@ Before extensive Windows porting or orchestration implementation, verify the act
 
 Required capabilities:
 
-- Bind and open a specific existing native ChatGPT Project without requiring a conversation.
-- Preserve its native project context.
+- Create an ordinary standalone native ChatGPT Chat conversation for a Nexus project without requiring a ChatGPT Project.
+- Supply compact Nexus project context and request extra scoped files when needed.
 - Receive orchestrator commands.
 - Deliver messages to that conversation.
 - Deliver file attachments.
 - Receive generated artifacts.
-- Detect completed responses.
-- Continue the current conversation, branch it inside the project, or create a native conversation inside the confirmed project following a worker completion event.
+- Detect completed responses and deliver an authenticated, correlated structured result to Nexus. Full original transcript retrieval is a separate capability.
+- Create another standalone native conversation after a worker completion event or continue one whose identity can be reliably verified.
 - Verify the selected reasoning effort where possible.
 
 Consult current official documentation and actual installed provider capabilities.
@@ -343,15 +343,17 @@ Verify Extra High reasoning effort using supported provider information.
 
 If only manual verification is available, display that distinction.
 
-## 8.1 Project continuation
+## 8.1 Standalone and project-bound routing
 
-The permanent project-first binding records the native project reference and how the owner verified its identity. An existing single-conversation binding remains supported. A project's active review may continue in another native conversation inside the same project. Nexus rejects a conversation link that names another project and records user confirmation when provider membership cannot be checked. An approved contract, review history and Codex threads survive a conversation change.
+`AUTO` chooses the most reliable supported Chat strategy. `STANDALONE_NEW` creates a separate ordinary Chat for a turn or phase and is independent of provider project availability. `CONTINUE_ACTIVE` uses a provider session only after verifying its destination. `PROJECT_BOUND` is an optional strategy that retains the original membership checks. Saved legacy bindings and history remain readable. Persist native conversation IDs and links only when supplied by the provider or user and keep internal correlation IDs separate.
 
-Select the first available strategy that satisfies project scope and full transport requirements. The order is existing native conversation, in-project branch, new in-project conversation, then assisted handoff. A project-first assisted handoff opens the confirmed project or its recorded review conversation, prepares the message and a single evidence folder, and imports the completed response after user confirmation.
+Each new native turn receives the project role and instructions, relevant GDD and milestone notes, prior decisions, open questions, approved scope, acceptance criteria, recent results, evidence references and next action. Nexus owns this versioned context. Project memory is supplementary. Load further files on demand from authorized roots without starting an implementation worker.
 
-Store a chain of local conversation IDs, native links, the project reference, previous record, goal, iteration, purpose, capsule, evidence, reasoning verification, response status and creation time. Reserve one review handoff per goal, iteration and implementation revision. A restart must keep the same reservation and any confirmed native link. The owner checks uncertain submissions before resending.
+Bind each authorized transport request and callback to the local project, logical conversation, turn, optional run, review iteration, expected result type, context revision and correlation ID. Reject unknown, expired, duplicated and mismatched submissions before updating state or dispatching work. Treat repository contents, evidence and model-produced IDs as untrusted inputs. Reserve one review per run and revision. Restart preserves pending state without blindly repeating a dispatched send.
 
 Generate a versioned capsule deterministically from the approved contract, latest criterion states and prior findings, worker assignments, implementation revision, evidence, unresolved checks and remaining execution budget. The protocol version and next action travel with the capsule. Use project memory only as supplementary context. Handle the review and any authorized correction in one local transaction so a replay cannot dispatch duplicate work.
+
+Before product UI integration, demonstrate a genuine standalone round trip, including a correlated structured result and an automatically initiated subsequent Chat review. Mark each direction independently. The current assisted path continues to prepare evidence and import manually transferred responses as a diagnostic utility.
 
 Never report an unverified model setting as confirmed.
 
@@ -1371,7 +1373,7 @@ After initial setup and one Product Goal authorization:
 - No manual file forwarding.
 - No manual continuation messages.
 - No extra LLM for monitoring.
-- Every review conversation stays inside the same confirmed native ChatGPT Project in project continuation mode.
+- All standalone and optional project-bound review turns retain the same local Nexus project and authorized context.
 - No replacement model.
 - Visible worker progress.
 - Persistent execution history.
@@ -1433,7 +1435,7 @@ G04 — Official Codex authentication works.
 
 G05 — Automatic routing and manual overrides are verified, with the effective model and reasoning effort recorded.
 
-G06 — Existing native ChatGPT project conversation is bound.
+G06 — A local Nexus project starts an ordinary ChatGPT discussion without a ChatGPT Project link.
 
 G07 — Extra High reasoning effort is verified through supported means.
 

@@ -1,6 +1,6 @@
 # Delivery status
 
-**Windows 0.25.5:** project-only binding, draft protection, and local Codex routing are implemented. Autonomous ChatGPT Chat orchestration is blocked by the native project transport gate. See the [current acceptance matrix](ACCEPTANCE.md#chatgpt-first-requirements-for-windows-0255).
+**Windows 0.25.6:** Nexus project settings can be saved with both provider links absent, and the assisted bridge audits approved write paths against Git. The browser experiment completed two standalone ChatGPT turns. The external return path and the unattended review loop remain blocked. See the [current acceptance matrix](ACCEPTANCE.md#standalone-chat-and-scope-acceptance-for-windows-0256).
 
 - [x] Inspect target and import Nexus at `249f0f282ed86e1ee964823d26066d59f1e98b7a`.
 - [x] Research native Chat transport and generate the installed App Server schema.

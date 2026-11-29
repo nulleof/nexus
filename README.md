@@ -1,8 +1,8 @@
 # Nexus
 
-This is a fork of [Nexus by chromealex](https://github.com/chromealex/nexus). The Windows 11 x64 build uses Codex for repository work. The target product uses ChatGPT Chat for discussion and acceptance, with Nexus coordinating execution across chats in the same ChatGPT Project.
+This is a fork of [Nexus by chromealex](https://github.com/chromealex/nexus). The Windows 11 x64 build uses Codex for repository work. The target product uses ChatGPT Chat for discussion and acceptance, with Nexus owning project membership and continuity across standalone chats. A ChatGPT Project link is optional.
 
-**Autonomous ChatGPT Chat orchestration is blocked.** The available integrations do not let Nexus submit a turn and retrieve its completed response in a specific native ChatGPT Project. See the [transport capability matrix](BLOCKERS.md) and [acceptance results](ACCEPTANCE.md).
+**Autonomous ChatGPT Chat orchestration is blocked.** The browser experiment verified standalone submission and completion metadata. An authenticated structured result path into Nexus and unattended review initiation are still unverified. See the [transport capability matrix](BLOCKERS.md) and [acceptance results](ACCEPTANCE.md).
 
 ## Install and use the diagnostic bridge
 
@@ -11,7 +11,7 @@ This is a fork of [Nexus by chromealex](https://github.com/chromealex/nexus). Th
 3. Create a project in the sidebar and select the root of a local Git repository.
 4. Open **ChatGPT** in the Nexus header. Under **Bind existing ChatGPT project**, enter the project link, confirm it in ChatGPT, and save. The conversation link is optional for binding. If you use manual handoffs, you can add the primary discussion conversation later after checking its membership. To use the legacy single-conversation diagnostics, save just the conversation with **Save**.
 5. Create a worker or bind an existing Nexus worker chat. A separate Git worktree is available when creating a worker. Give ChatGPT the project and worker IDs and use the [initialization instructions](prompts/PROJECT_INIT.md).
-6. Import the completed `CREATE_GOAL` JSON and approve the displayed contract once. Import `ASSIGN_TASK` and any downloaded ChatGPT files it references. Nexus dispatches the task and shows live progress.
+6. Import the completed `CREATE_GOAL` JSON with an exact `write_paths` list and approve the displayed contract once. Use an empty list for read-only work. Start the goal from a clean checkout. Import `ASSIGN_TASK` and any downloaded ChatGPT files it references. Nexus dispatches the task and shows live progress.
 7. For a project review, choose **Copy request and open ChatGPT**. Start or branch a review conversation inside the opened project, select **Extra High** if available, paste the prepared message and attach the staged files using **Open attachment folder**. Send the message. For single-conversation mode, use the original outbox workflow in the saved conversation.
 8. Paste the review conversation link and ChatGPT's complete structured reply into the same pending review card. Confirm project membership and record any effort or attachment checks you made. Choose **Import review and continue**. Nexus validates the reply and dispatches any in-scope correction to the existing worker. Open **Project conversation history** to see earlier review links.
 

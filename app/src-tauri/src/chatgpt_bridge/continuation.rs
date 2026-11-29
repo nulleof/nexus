@@ -85,6 +85,17 @@ pub struct Capabilities {
     pub strategy: Strategy,
     pub autonomous: bool,
     pub blocked_reason: Option<&'static str>,
+    pub routing_mode: RoutingMode,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RoutingMode {
+    #[default]
+    Auto,
+    StandaloneNew,
+    ContinueActive,
+    ProjectBound,
 }
 
 impl Bridge {
@@ -93,7 +104,8 @@ impl Bridge {
         Capabilities {
             strategy: select_strategy(self.native_project.is_some(), &[]),
             autonomous: false,
-            blocked_reason: Some("NATIVE_PROJECT_TRANSPORT_UNAVAILABLE"),
+            blocked_reason: Some("NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE"),
+            routing_mode: self.routing_mode,
         }
     }
 }

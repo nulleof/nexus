@@ -198,10 +198,10 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
         </button>
       </div>
       {!available && <p>{loc('Создайте или выберите локальный проект на боковой панели.')}</p>}
-      {available && capabilities?.blocked_reason === 'NATIVE_PROJECT_TRANSPORT_UNAVAILABLE' && (
+      {available && capabilities?.blocked_reason === 'NATIVE_CHAT_RESULT_TRANSPORT_UNAVAILABLE' && (
         <p role="status">
           {loc(
-            'Автоматическая работа заблокирована. Нет подключения для отправки сообщений и получения ответов в проекте ChatGPT.'
+            'Автоматическая работа заблокирована. Nexus пока не может получить результат из обычного чата ChatGPT.'
           )}
         </p>
       )}
@@ -265,10 +265,7 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
               {field('run_minutes', loc('Лимит времени, мин'), 'number', 1, 1440)}
             </div>
             <div className="orc-actions">
-              <button
-                disabled={busy || (!settings.conversation && !state.native_project)}
-                onClick={saveSettings}
-              >
+              <button disabled={busy} onClick={saveSettings}>
                 {loc('Сохранить')}
               </button>
               <button
@@ -399,6 +396,21 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
                   {goal.id} · {statuses[goal.state] || goal.state} · {loc('Раунд {0}', goal.iteration)}
                 </p>
                 <p className="orc-hint">{goal.contract.scope}</p>
+                {!goal.contract.write_paths && (
+                  <p className="orc-hint">{loc('Нужен список файлов, разрешённых для изменения')}</p>
+                )}
+                {goal.contract.write_paths?.length === 0 && (
+                  <p className="orc-hint">{loc('Изменение файлов запрещено')}</p>
+                )}
+                {!!goal.contract.write_paths?.length && (
+                  <ul className="orc-list" aria-label={loc('Файлы, разрешённые для изменения')}>
+                    {goal.contract.write_paths.map(path => (
+                      <li key={path}>
+                        <code>{path}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {goal.contract.constraints && <p className="orc-hint">{goal.contract.constraints}</p>}
                 <ul className="orc-list">
                   {goal.contract.criteria.map(criterion => {
@@ -422,7 +434,7 @@ export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onCh
                 </ul>
                 <div className="orc-actions">
                   {goal.state === 'DISCUSSION' && (
-                    <button disabled={busy} onClick={() => control('approve')}>
+                    <button disabled={busy || !goal.contract.write_paths} onClick={() => control('approve')}>
                       {loc('Утвердить цель')}
                     </button>
                   )}

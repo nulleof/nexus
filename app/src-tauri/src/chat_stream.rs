@@ -121,7 +121,9 @@ pub(crate) async fn run_scoped(
                         let mut params = json!({"model":control.model(),"cwd":workspace,"sandbox":"read-only","approvalPolicy":"on-request","ephemeral":true,"config":codex_config(control)});
                         let mut method = "thread/start";
                         if let Some(scope) = scoped {
-                            params["sandbox"] = json!("workspace-write");
+                            if !scope.read_only {
+                                params["sandbox"] = json!("workspace-write");
+                            }
                             params["config"] = json!({"model_reasoning_effort":control.effort(),"mcp_servers":{}});
                             params["ephemeral"] = json!(false);
                             params["allowProviderModelFallback"] = json!(false);

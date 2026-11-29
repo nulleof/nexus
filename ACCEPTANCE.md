@@ -1,5 +1,37 @@
 # Acceptance
 
+## Standalone Chat and scope acceptance for Windows 0.25.6
+
+**Autonomous delivery: BLOCKED.** Project membership belongs to Nexus. The live [transport spike](BLOCKERS.md#standalone-chat-feasibility-for-0256) verified two ordinary standalone guest Chat turns through the in-app browser's WebMCP tools. The return payload and unattended next-turn paths for an external Nexus installation are still blocked.
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| E1–E3 Nexus starts a standalone conversation, submits it, and real Chat responds | BLOCKED | In the separate browser experiment, native WebMCP dispatched two turns and both generated real ordinary Chat answers. No deployed Nexus adapter requested the turns. |
+| E4–E5 Structured result reaches Nexus and is correlated | BLOCKED | The page returned dispatch, real message IDs and terminal state. It did not return the synthetic JSON as a tool payload. No authenticated model-callable callback was exercised. |
+| E6 Second standalone conversation | PASS in browser | `start_conversation` and submission produced a different guest conversation ID and completed answer. Provider access from an unattended Nexus process remains unverified. |
+| E7 No ChatGPT Project link | PASS | Both browser turns were standalone, and the Nexus settings contract permits both native URLs to be absent. |
+| F1 Create a local Nexus project without a ChatGPT Project | PASS | Project storage and bridge configuration use the local project ID. The optional links have independent defaults and existing bindings round-trip. |
+| F2–F6 Product discussion, no writes during discussion, explicit authorization, and native handoff | BLOCKED | The browser marker exchange exercised transport only. There is no verified native result channel for discovery or authorization. The Windows product draft guard preserves the draft and launches no Codex fallback. |
+| F7–F10 Automatically select, launch, show progress, and collect execution | BLOCKED for autonomous flow | Local execution and the existing router have separate verification. No Chat-authenticated handoff could trigger these steps. |
+| F11–F16 Automatic standalone review, correction, final acceptance, and unified timeline | BLOCKED | No native result channel or unattended review turn exists in Nexus. Assisted reviews and a local capsule cannot establish Chat acceptance or a native logical timeline. |
+| G Standalone continuity with a fresh Chat for each turn | BLOCKED | Two independent guest chats were observed. No cross-conversation product decision, authorization, milestone or criterion was transferred by Nexus. |
+| H Interleave isolated projects and reject malformed or cross-project callbacks | BLOCKED | There is no production callback handler to exercise. Local protocol, rooted-path and review revision tests are separate checks. |
+| I1 Restart recovery | PASS locally | The release executable recovered two diagnostic reviews, both verified model selections and the original worker thread. Rust recovery tests mark uncertain turns for reconciliation. |
+| I2–I3 Plugin disconnection and expired authorization | BLOCKED | The available Chat browser was signed out and no authenticated callback connection was mounted. |
+| I4–I5 Duplicate callbacks and unavailable physical chats | BLOCKED | Assisted imported review duplicates are rejected locally. No live native callback or replacement conversation recovery is implemented. |
+| I6–I7 Interrupted execution and missing artifacts | PASS locally | Rust recovery retains the known turn ID without redispatch. Missing or out-of-scope evidence paths are rejected locally. |
+| I8 Automatic Codex routing | PASS locally | The release executable selected `gpt-6.2-sol` with `medium` effort for both isolated implementation and correction turns. The router and catalog regression tests pass. |
+| I9 Manual Codex model overrides | PASS locally | The Rust catalog tests preserve valid model selection and reject unavailable explicit overrides. |
+| I10 Existing project migration | PASS locally | Migration tests preserve the native project and conversation history while defaulting the local route to `AUTO`. Legacy contracts remain readable without granting write scope. |
+| I11 JavaScript and Rust regression suites | PASS | 38 JavaScript test files and 134 Rust unit tests passed. Frontend formatting and production build passed. |
+| C7a Verify an explicit write set against Git | PASS locally | The real Git test covers dirty initial checkouts, authorized changes across iterations, untracked and staged changes, and commits that later restore a protected file. In the release executable, a fixture-created out-of-scope file stopped the goal for human review after a real Codex turn. The bridge staged no task artifacts and created no review delivery. |
+| C7b Full enforcement of semantic implementation scope | FAIL | Git checks run after edits. The App Server sandbox provides the preventive repository boundary and read-only dispatch when the approved list is empty. The check cannot prove semantic limits inside an approved file or detect activity outside Git-visible state. |
+| Windows x64 NSIS package | PASS | Standard Tauri build produced unsigned `NEXUS_0.25.6_x64-setup.exe`. SHA-256 `C55F03F4ECDDD9E86DC33D91013FD2B805E8F20FD600677C5D81338D9552D050`. The release executable launched in isolated WebView2 profiles. |
+
+The first worker in each checkout needs a clean Git baseline. Changes beyond the allowlist stop the goal for human review and are left in place for inspection. Missing structured scope prevents approval or dispatch. See the [protocol](PROTOCOL.md) and [project settings schema](schema/nexus-project-settings.schema.json).
+
+The Windows positive fixture used thread `01a22766-185c-7e23-b59a-cb667b5505a3`. The host test observed AC02 fail after `01a22766-1d87-7701-9c76-46bfc5c258cd`, then both tests passed after `01a22766-ef69-7610-b58c-a5fac5cf3f98`. The fixture committed `9ecf315`. The separate negative fixture added `outside-scope.txt` after turn `01a22766-29c7-7351-bb0c-6df23dc5be7e` began. The task ended in `ERROR` and the goal in `HUMAN_REQUIRED`. Both profiles first saved the standalone preference with no provider links. Local reviews in the positive run came from the fixture and supplied no evidence of native Chat acceptance.
+
 ## ChatGPT-first requirements for Windows 0.25.5
 
 **Overall: BLOCKED.** Full acceptance requires real ChatGPT Chat and Codex sessions with zero manual transfers. The [transport gate](BLOCKERS.md) prevents Nexus from submitting and receiving a completed turn in a specific native ChatGPT Project. Local tests and assisted fixtures cover the worker and recovery components only.

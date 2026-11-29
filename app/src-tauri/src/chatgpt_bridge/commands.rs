@@ -91,6 +91,7 @@ pub fn apply(state: &mut Bridge, root: &Path, row: Envelope) -> Result<(), Strin
                 review_artifacts: Vec::new(),
                 reviews: Vec::new(),
                 tasks: Vec::new(),
+                scope_baselines: Default::default(),
             });
             if state.native_project.is_some() {
                 state.active_conversation = state
@@ -105,6 +106,7 @@ pub fn apply(state: &mut Bridge, root: &Path, row: Envelope) -> Result<(), Strin
             let rework = matches!(command, Command::RequestRework(_));
             let id = task_id.as_ref().ok_or("Missing task ID")?;
             let goal = state.active()?;
+            goal.contract.approved_write_paths()?;
             if goal_id.is_none()
                 || goal.approved_at.is_none()
                 || goal.tasks.len() >= 128

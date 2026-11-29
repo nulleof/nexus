@@ -35,6 +35,13 @@
               "properties": {
                 "objective": {"type":"string","minLength":1,"maxLength":4000},
                 "scope": {"type":"string","minLength":1,"maxLength":8000},
+                "write_paths": {
+                  "description": "Exact forward-slash repository-relative file paths approved by the owner. An empty list means read-only. An omitted list keeps legacy contracts readable but cannot authorize execution.",
+                  "type": "array",
+                  "items": {"type":"string","minLength":1,"maxLength":512},
+                  "maxItems": 128,
+                  "uniqueItems": true
+                },
                 "constraints": {"type":"string","minLength":0,"maxLength":8000},
                 "criteria": {
                   "type": "array",

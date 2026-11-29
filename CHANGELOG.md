@@ -4,6 +4,7 @@ Short history of NEXUS Desktop. The original per-version notes (in Russian) are 
 
 ## Unreleased
 
+- Windows 0.25.6 makes both native Chat links optional in local bridge configuration. The standalone Chat feasibility report records browser submission and completion, and the unverified external return path. Assisted runs require an explicit write list and stop for human review when Git shows a scope violation.
 - Windows 0.25.5 can save a ChatGPT Project link before a native chat exists and shows the transport blocker for autonomous use. The assisted Codex scheduler selects from the account's live model catalog using Nexus's server-side policy and the worker's explicit model preference.
 - The fork’s Windows build uses the NEXUS name in the app and installer and offers Codex as its only execution provider.
 - Fix: actions under long answers are visible again (the edge fade no longer clips them).

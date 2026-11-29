@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nexus project bridge settings",
+  "description": "Settings for an existing local Nexus project. The local Nexus project and its repository are selected separately. Native ChatGPT Project binding is optional metadata managed separately.",
+  "type": "object",
+  "properties": {
+    "conversation": {"type": "string", "description": "Optional native ChatGPT conversation URL for diagnostic transfers. An empty or omitted value retains any existing URL."},
+    "routing_mode": {"enum": ["AUTO", "STANDALONE_NEW", "CONTINUE_ACTIVE", "PROJECT_BOUND"], "default": "AUTO", "description": "Stored preference. Effective transport availability is reported separately."},
+    "extra_high_attested": {"type": "boolean"},
+    "account_id": {"type": "string"},
+    "reasoning_mode": {"enum": ["auto", "fast", "normal", "deep"]},
+    "run_minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+    "max_workers": {"type": "integer", "minimum": 1, "maximum": 8},
+    "max_iterations": {"type": "integer", "minimum": 1, "maximum": 20}
+  },
+  "required": ["extra_high_attested", "account_id", "run_minutes", "max_workers", "max_iterations"]
+}

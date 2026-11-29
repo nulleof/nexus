@@ -94,6 +94,8 @@ pub struct ArtifactRef {
 pub struct Contract {
     pub objective: String,
     pub scope: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub write_paths: Option<Vec<String>>,
     #[serde(default)]
     pub constraints: String,
     pub criteria: Vec<Criterion>,
@@ -178,7 +180,26 @@ impl Contract {
         {
             return Err("Invalid goal or acceptance criteria".into());
         }
+        if let Some(paths) = &self.write_paths {
+            let mut unique = BTreeSet::new();
+            if paths.len() > 128
+                || paths.iter().any(|path| {
+                    path.len() > 512
+                        || path.contains('\u{fffd}')
+                        || !path.split('/').all(super::files::safe_name)
+                        || !unique.insert(path.to_lowercase())
+                })
+            {
+                return Err("Use unique exact repository-relative write paths with forward slashes".into());
+            }
+        }
         Ok(())
+    }
+
+    pub fn approved_write_paths(&self) -> Result<&[String], String> {
+        self.write_paths.as_deref().ok_or_else(|| {
+            "This goal needs explicit write_paths before work can continue. Review its scope and submit a new contract.".into()
+        })
     }
 }
 
