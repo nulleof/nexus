@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFile, execFileSync, spawnSync} from 'node:child_process';
-import {copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, readFileSync, symlinkSync, watchFile, writeFileSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {resolve, join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {promisify} from 'node:util';
@@ -10,7 +11,7 @@ const [port, scratchFolder, mode] = process.argv.slice(2);
 assert.match(port ?? '', /^\d+$/);
 assert.ok(scratchFolder, 'Supply a new disposable directory.');
 const root = resolve(scratchFolder, 'Calculator work space');
-if (!['--restart', '--incoming', '--project-restart'].includes(mode)) {
+if (!['--restart', '--incoming', '--project-restart'].includes(mode) && !mode?.startsWith('--windows-provider')) {
   mkdirSync(root, {recursive: false});
   copyFileSync(
     new URL('../fixtures/calculator/acceptance.test.mjs', import.meta.url),
@@ -32,8 +33,16 @@ if (!['--restart', '--incoming', '--project-restart'].includes(mode)) {
   ]);
 }
 
-const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-const target = tabs.find(tab => tab.type === 'page' && tab.url.startsWith('http://tauri.localhost/'));
+let target;
+for (let attempt = 0; attempt < 30 && !target; attempt++) {
+  try {
+    const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    target = tabs.find(tab => tab.type === 'page' && tab.url.startsWith('http://tauri.localhost/'));
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+  }
+  if (!target) await delay(400);
+}
 assert.ok(target, 'Open the isolated installed app first.');
 const socket = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => {
@@ -116,7 +125,157 @@ const criteria = [
   },
 ];
 const evidencePaths = ['calculator.mjs', 'README.md', 'test-output.txt', 'acceptance.test.mjs'];
+async function verifyWindowsProvider() {
+  const registryPort = process.argv[5];
+  let registry,
+    policy = "fail",
+    requests = 0;
+  if (registryPort) {
+    assert.match(registryPort, /^\d+$/);
+    registry = createServer((request, response) => {
+      requests++;
+      if (policy === "hold") return;
+      if (policy === "fail") {
+        response.writeHead(503).end("Injected registry failure");
+        return;
+      }
+      const target = new URL("https://registry.npmjs.org");
+      target.pathname = request.url;
+      response.writeHead(302, { location: target.href }).end();
+    });
+    await new Promise((resolve, reject) => {
+      registry.once("error", reject);
+      registry.listen(Number(registryPort), "127.0.0.1", resolve);
+    });
+  }
+  const card = `Array.from(document.querySelectorAll('.catalog-agent')).find(
+    article => article.querySelector('h3')?.textContent === 'OpenAI Codex')`;
+  const button = `(${card})?.querySelector('.catalog-agent-top button')`;
+  const status = async () =>
+    (await invoke("install_status")).find((item) => item.id === "codex");
+  const accounts = async () =>
+    (await invoke("list_accounts")).filter(
+      (account) => account.provider === "codex",
+    );
+  async function connect() {
+    const clicked = await evaluate(`(() => {
+      const button = ${button};
+      if (!button || button.disabled) return false;
+      button.click();
+      return true;
+    })()`);
+    assert.equal(clicked, true, "The OpenAI Codex catalog action is available");
+  }
+  async function journal() {
+    return (
+      (await evaluate(
+        `(${card})?.querySelector('.connection-install-log')?.textContent`,
+      )) ?? ""
+    );
+  }
+  try {
+    const initial = (await invoke("agents")).find(
+      (agent) => agent.id === "codex",
+    );
+    assert.equal(initial.installed, mode === "--windows-provider-existing");
+    assert.deepEqual(await accounts(), []);
+    await evaluate(
+      `document.querySelector('header button[title*="Agents and connections"], header button[title*="Агенты и подключения"]')?.click()`,
+    );
+    await waitFor(
+      () => evaluate(`Boolean(${button})`),
+      Boolean,
+      "OpenAI Codex catalog card",
+    );
+    await connect();
+    if (mode === "--windows-provider-no-npm") {
+      const failed = await waitFor(
+        status,
+        (item) => item?.phase === "failed",
+        "missing npm",
+      );
+      assert.match(failed.message, /npm.cmd was not found/);
+      console.log(JSON.stringify({ missingNpm: failed.message }));
+      return;
+    }
+    if (registry) {
+      const failed = await waitFor(
+        status,
+        (item) => item?.phase === "failed",
+        "failed npm install",
+      );
+      assert.match(failed.message, /npm exited/);
+      const firstJournal = await journal();
+      assert.match(firstJournal, /v24\.11\.1/);
+      assert.match(firstJournal, /Program Files[\\/]nodejs[\\/]npm\.cmd/);
+      assert.match(firstJournal, /Configured npm global prefix/);
+      assert.match(firstJournal, /503/);
+      policy = "hold";
+      const before = requests;
+      await connect();
+      await waitFor(
+        () => requests,
+        (count) => count > before,
+        "new npm request before cancellation",
+      );
+      await evaluate(`(() => {
+        const details = (${card})?.querySelector('.connection-install-log');
+        const cancel = details?.querySelector('button');
+        if (!cancel) throw new Error('The installer cancellation action is missing');
+        details.open = true;
+        cancel.click();
+      })()`);
+      const cancelled = await waitFor(
+        status,
+        (item) => item?.phase === "cancelled",
+        "cancelled npm install",
+      );
+      assert.match(cancelled.message, /cancelled/i);
+      policy = "official";
+      await connect();
+      const installed = await waitFor(
+        status,
+        (item) => ["installed", "failed"].includes(item?.phase),
+        "npm retry",
+      );
+      assert.equal(installed.phase, "installed", installed.message);
+      console.log(
+        JSON.stringify({
+          retry: installed.phase,
+          failed: failed.message,
+          cancelled: cancelled.phase,
+        }),
+      );
+    }
+    const profile = (
+      await waitFor(
+        accounts,
+        (items) => items.length === 1,
+        "connected Codex account",
+      )
+    )[0];
+    assert.match(profile.id, /^codex-current-/);
+    const checked = await invoke("check_account", { id: profile.id });
+    assert.equal(checked.status, "ready");
+    if (mode === "--windows-provider-existing")
+      assert.equal(await status(), undefined, "No install job was started");
+    const discovered = (await invoke("agents")).find((item) => item.id === "codex");
+    assert.equal(discovered.installed, true);
+    console.log(
+      JSON.stringify({
+        initiallyInstalled: initial.installed,
+        executable: discovered.path,
+        officialSignIn: checked.status,
+      }),
+    );
+  } finally {
+    registry?.closeAllConnections();
+    registry?.close();
+  }
+}
+
 async function verify() {
+  if (mode?.startsWith('--windows-provider')) return verifyWindowsProvider();
   if (mode === '--project-restart') {
     const fixture = JSON.parse(readFileSync(join(scratchFolder, 'bridge-fixture-result.json'), 'utf8'));
     const state = await invoke('orc_state', {projectId: fixture.projectId});
@@ -367,7 +526,8 @@ async function verify() {
   const projectId = project.id;
   const call = (command, args = {}) => invoke(command, {projectId, ...args});
   const read = () => call('orc_state');
-  const projectMode = mode === '--project';
+  const harnessRunsTests = mode === '--project-host-tests';
+  const projectMode = mode === '--project' || harnessRunsTests;
   const reviewUrl = round => `https://chatgpt.com/g/g-p-codexorc-fixture/c/calculator-review-000${round}`;
   function projectReview(snapshot, round, payload, conversationUrl = reviewUrl(round)) {
     const record = snapshot.conversations.at(-1);
@@ -507,15 +667,33 @@ async function verify() {
     assert.equal(task.effort, 'high');
     return state;
   }
+  function checkCalculator() {
+    return spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'acceptance.test.mjs'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  }
+  function captureEvidence() {
+    if (!harnessRunsTests) return;
+    watchFile(join(root, 'calculator.mjs'), {interval: 100, persistent: false}, current => {
+      if (!current.isFile()) return;
+      const result = checkCalculator();
+      writeFileSync(
+        join(root, 'test-output.txt'),
+        `Independent Windows fixture runner (Node), exit ${result.status}\n${result.stdout}${result.stderr}`
+      );
+    });
+  }
+  const testInstruction = harnessRunsTests
+    ? 'Apply the source changes directly. The independent fixture runner runs the tests and saves the real output in test-output.txt.'
+    : 'Run node --test acceptance.test.mjs and save real stdout and stderr to test-output.txt.';
+  captureEvidence();
   const first = await runRound(
     'ASSIGN_TASK',
     'round-1',
-    'Create calculator.mjs exporting add(a,b) correctly and multiply(a,b) returning 0 for the controlled failure. Write README.md describing both functions. Run node --test acceptance.test.mjs and save real stdout and stderr to test-output.txt. Do not change acceptance.test.mjs. Return a short result.'
+    `Create calculator.mjs exporting add(a,b) correctly and multiply(a,b) returning 0 for the controlled failure. Write README.md describing both functions. ${testInstruction} Do not change acceptance.test.mjs. Return a short result.`
   );
-  const firstCheck = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'acceptance.test.mjs'], {
-    cwd: root,
-    encoding: 'utf8',
-  });
+  const firstCheck = checkCalculator();
   assert.equal(firstCheck.status, 1);
   assert.match(firstCheck.stdout, /not ok 2 - AC02 multiplication/);
   const thread = first.workers[0].thread;
@@ -556,8 +734,7 @@ async function verify() {
       evidence: [evidenceFor(first, 'round-1', index)],
     })),
   };
-  const correction =
-    'Correct multiplication to return a * b. Keep the independent test file unchanged. Run node --test acceptance.test.mjs and save real stdout and stderr to test-output.txt. Return a short result.';
+  const correction = `Correct multiplication to return a * b. Keep the independent test file unchanged. ${testInstruction} Return a short result.`;
   let reworkId = 'round-2';
   if (projectMode) {
     firstReview.correction = {worker_id: chat.id, prompt: correction, evidence_paths: evidencePaths};
@@ -674,6 +851,7 @@ async function verify() {
   );
 }
 try {
+  await waitFor(() => evaluate("typeof window.__TAURI_INTERNALS__?.invoke === 'function'"), Boolean, 'Tauri IPC');
   await verify();
 } finally {
   socket.close();

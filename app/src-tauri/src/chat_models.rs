@@ -57,17 +57,35 @@ fn parse_models(data: &Value) -> Vec<Choice> {
         .collect()
 }
 async fn codex_models(config: &str, required: bool) -> Result<Vec<Choice>, String> {
+    #[cfg(windows)]
+    let exe = crate::windows_cli::codex().await?;
+    #[cfg(not(windows))]
     let exe = super::find_bin("codex").ok_or("Codex не установлен")?;
-    let mut child = crate::new_command(exe)
+    codex_catalog(&exe, Some(config), required, required).await
+}
+
+#[cfg(windows)]
+pub(crate) async fn probe_codex(exe: &std::path::Path) -> Result<(), String> {
+    match codex_catalog(exe, None, true, false).await?.as_slice() {
+        [_] => Ok(()),
+        _ => Err("The CLI catalog does not offer GPT-6.2 Sol with High effort".into()),
+    }
+}
+
+async fn codex_catalog(exe: &std::path::Path, config: Option<&str>, required: bool, check_account: bool) -> Result<Vec<Choice>, String> {
+    let mut command = crate::new_command(exe);
+    if let Some(config) = config { command.env("CODEX_HOME", config); }
+    let mut child = command
         .arg("app-server")
         .args(["--listen", "stdio://"])
-        .env("CODEX_HOME", config)
         .kill_on_drop(true)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let _job = crate::process_group::WindowsJob::attach(&child).ok();
     let mut input = child.stdin.take().ok_or("Missing stdin")?;
     let mut lines = BufReader::new(child.stdout.take().ok_or("Missing stdout")?).lines();
     let operation = async {
@@ -80,7 +98,7 @@ async fn codex_models(config: &str, required: bool) -> Result<Vec<Choice>, Strin
                 return Err(error.to_string());
             }
             if v["id"] == 1 {
-                let next = if required {
+                let next = if check_account {
                     json!({"id":3,"method":"account/read","params":{"refreshToken":false}})
                 } else {
                     json!({"id":2,"method":"model/list","params":{"limit":100,"includeHidden":false}})
@@ -133,8 +151,11 @@ async fn codex_models(config: &str, required: bool) -> Result<Vec<Choice>, Strin
     let result = tokio::time::timeout(std::time::Duration::from_secs(20), operation)
         .await
         .unwrap_or_else(|_| Err("Не удалось загрузить модели Codex: время ожидания истекло".into()));
-    let _ = child.kill().await;
-    let _ = child.wait().await;
+    drop(input);
+    if !matches!(tokio::time::timeout(std::time::Duration::from_secs(2), child.wait()).await, Ok(Ok(_))) {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+    }
     result
 }
 

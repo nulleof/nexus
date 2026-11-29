@@ -298,8 +298,7 @@ pub fn orc_import_project_review(
 
 pub fn account_config(id: &str) -> Result<String, String> {
     if id == "default" {
-        return Ok(std::env::var("CODEX_HOME")
-            .unwrap_or_else(|_| crate::home().join(".codex").to_string_lossy().into_owned()));
+        return Ok(crate::default_codex_home().to_string_lossy().into_owned());
     }
     crate::load_profiles()?
         .into_iter()

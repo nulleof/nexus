@@ -20,3 +20,16 @@
 - [ ] Verify the complete loop in a real native ChatGPT Project with independent ChatGPT reviews.
 
 The autonomous native Chat loop remains blocked. Provider-supported project-scoped message delivery and completed-response receipt are still required. Assisted native testing needs an authenticated project and owner-mediated handoffs. See [BLOCKERS.md](BLOCKERS.md) and [ACCEPTANCE.md](ACCEPTANCE.md).
+
+## Windows provider compatibility in 0.25.3
+
+- [x] Replace the Unix npm entry point with Windows launcher discovery and the actual npm global prefix.
+- [x] Reuse a compatible Codex CLI and the existing official sign-in from the connections UI.
+- [x] Install missing Codex under the current user's local app data and verify App Server before use.
+- [x] Add specific diagnostics for missing npm, bounded process cleanup and retry after failure or cancellation.
+- [x] Check the executable and credential discovery used by connection, quota, regular chat and worker recovery.
+- [x] Upgrade the per-user NSIS installation, launch via the generated Start menu shortcut and connect through the OpenAI Codex card.
+- [x] Verify discovery of the native binary, the npm `codex.cmd` shim and an existing CLI in a custom npm global prefix.
+- [x] Run 38 frontend test suites and 128 Rust tests.
+- [x] Verify two live GPT-6.2 Sol High rounds and restart recovery in the installed app. The independent fixture runner executed the calculator checks.
+- [ ] Verify worker shell commands on a host with an available OpenAI Windows sandbox provisioning service. See [BLOCKERS.md](BLOCKERS.md).

@@ -56,6 +56,8 @@ mod terminal;
 mod verification;
 mod window_state;
 #[cfg(windows)]
+mod windows_cli;
+#[cfg(windows)]
 mod windows_desktop;
 use accounts::*;
 use adaptive::*;
@@ -118,6 +120,12 @@ fn home() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
 }
+pub(crate) fn default_codex_home() -> PathBuf {
+    std::env::var_os("CODEX_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".codex"))
+}
 pub(crate) fn app_data() -> PathBuf {
     #[cfg(windows)]
     return std::env::var_os("LOCALAPPDATA")
@@ -130,9 +138,12 @@ pub(crate) fn app_data() -> PathBuf {
 /// tokio Command that never opens a console window on Windows (the app has no console of its own).
 pub(crate) fn new_command<S: AsRef<std::ffi::OsStr>>(program: S) -> tokio::process::Command {
     #[allow(unused_mut)]
-    let mut cmd = tokio::process::Command::new(program);
+    let mut cmd = tokio::process::Command::new(program.as_ref());
     #[cfg(windows)]
-    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    {
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        windows_cli::prepare_command(&mut cmd, program.as_ref());
+    }
     cmd
 }
 /// curl shipped with the OS: /usr/bin/curl on macOS, curl.exe (System32) on Windows 10+.
@@ -154,6 +165,12 @@ pub(crate) fn exe_names(name: &str) -> Vec<String> {
 fn app_bin() -> PathBuf {
     crate::app_data().join("bin")
 }
+#[cfg(windows)]
+fn node_bin() -> Option<PathBuf> {
+    let npm = windows_cli::Npm::discover().ok()?;
+    npm.node.parent().map(std::path::Path::to_owned)
+}
+#[cfg(not(windows))]
 fn node_bin() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     let root = home().join(".nvm/versions/node");
@@ -179,20 +196,16 @@ fn node_bin() -> Option<PathBuf> {
         PathBuf::from("/opt/homebrew/bin"),
         PathBuf::from("/usr/local/bin"),
     ]);
-    #[cfg(windows)]
-    {
-        if let Some(pf) = std::env::var_os("ProgramFiles") {
-            candidates.push(PathBuf::from(pf).join("nodejs"));
-        }
-        if let Some(path) = std::env::var_os("PATH") {
-            candidates.extend(std::env::split_paths(&path));
-        }
-    }
     candidates.into_iter().find(|p| {
         exe_names("node").iter().any(|n| p.join(n).is_file())
             && exe_names("npm").iter().any(|n| p.join(n).is_file())
     })
 }
+#[cfg(windows)]
+fn find_bin(name: &str) -> Option<PathBuf> {
+    windows_cli::find_bin(name)
+}
+#[cfg(not(windows))]
 fn find_bin(name: &str) -> Option<PathBuf> {
     let mut dirs = vec![app_bin(), home().join(".local/bin")];
     if let Some(n) = node_bin() {
@@ -204,29 +217,6 @@ fn find_bin(name: &str) -> Option<PathBuf> {
     ]);
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
-    }
-    #[cfg(windows)]
-    if let Some(appdata) = std::env::var_os("APPDATA") {
-        let npm = PathBuf::from(appdata).join("npm");
-        dirs.push(npm.clone());
-        if name == "codex" {
-            for vendor in ["codex-win32-x64", "codex"] {
-                dirs.push(npm.join(format!("node_modules/@openai/{vendor}/vendor/x86_64-pc-windows-msvc/codex")));
-                dirs.push(npm.join(format!("node_modules/@openai/codex/node_modules/@openai/{vendor}/vendor/x86_64-pc-windows-msvc/codex")));
-            }
-        }
-    }
-    #[cfg(windows)]
-    if name == "git" {
-        if let Some(program_files) = std::env::var_os("ProgramFiles") {
-            dirs.push(PathBuf::from(program_files).join("Git/cmd"));
-        }
-    }
-    #[cfg(windows)]
-    if name == "codex" {
-        if let Some(native) = dirs.iter().map(|dir| dir.join("codex.exe")).find(|path| path.is_file()) {
-            return Some(native);
-        }
     }
     dirs.into_iter()
         .flat_map(|p| exe_names(name).into_iter().map(move |n| p.join(n)))
@@ -448,6 +438,7 @@ pub fn run() {
             auth_status,
             cancel_auth,
             check_account,
+            use_current_codex_account,
             account_quota,
             account_isolation,
             integrations,

@@ -553,6 +553,9 @@ pub async fn orc_reconcile(app: AppHandle, project_id: String, task_id: String) 
 async fn read_turn(config: &str, thread: &str, turn: &str) -> Result<Value, String> {
     use std::process::Stdio;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    #[cfg(windows)]
+    let exe = crate::windows_cli::codex().await?;
+    #[cfg(not(windows))]
     let exe = crate::find_bin("codex").ok_or("Codex CLI is unavailable")?;
     let mut child = crate::new_command(exe)
         .args(["app-server", "--listen", "stdio://"])
@@ -563,6 +566,8 @@ async fn read_turn(config: &str, thread: &str, turn: &str) -> Result<Value, Stri
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let _job = crate::process_group::WindowsJob::attach(&child).ok();
     let mut input = child.stdin.take().ok_or("Missing Codex stdin")?;
     let mut lines = BufReader::new(child.stdout.take().ok_or("Missing Codex stdout")?).lines();
     let init = json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"codexorc","version":"0.25.1"},"capabilities":{"experimentalApi":true}}});

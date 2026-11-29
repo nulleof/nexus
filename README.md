@@ -4,8 +4,8 @@ CodexOrc is a Windows 11 x64 desktop app for coordinating a native ChatGPT Proje
 
 ## Install and bind a project
 
-1. Run the unsigned `CodexOrc_0.25.2_x64-setup.exe` installer and launch **CodexOrc** from the Start menu. Windows needs WebView2, Git for Windows and access to the official Codex CLI.
-2. Sign into Codex with ChatGPT. Reuse the official CLI sign-in with **Current Codex sign-in**, or configure a dedicated Codex profile in **Agents and connections**. The app checks the signed-in model catalog for GPT-6.2 Sol and High.
+1. Run the unsigned `CodexOrc_0.25.3_x64-setup.exe` installer and launch **CodexOrc** from the Start menu. Windows needs WebView2 and Git for Windows. If Codex CLI is absent, install the official Windows Node.js LTS distribution with npm (Node.js 22 or later).
+2. Open **Agents and connections** and choose the primary action on **OpenAI Codex**. CodexOrc reuses a compatible CLI and its current official sign-in when available. Otherwise it installs the official npm package in the current user's local app data and prompts for the official sign-in. The app checks the signed-in model catalog for GPT-6.2 Sol and High.
 3. Create a project in the sidebar and select the root of a local Git repository.
 4. Open **ChatGPT** in the CodexOrc header. Enter the primary discussion conversation URL. Expand **Bind existing ChatGPT project**, enter the copied project URL and confirm that the primary conversation appears inside it. Save the project binding. For single-conversation mode, save only the conversation using **Save**.
 5. Create a worker or bind an existing Nexus worker chat. A separate Git worktree is available when creating a worker. Give ChatGPT the project and worker IDs and use the [initialization instructions](prompts/PROJECT_INIT.md).
@@ -16,6 +16,12 @@ CodexOrc is a Windows 11 x64 desktop app for coordinating a native ChatGPT Proje
 Native Chat handoffs require user action. The review loop uses the same Codex thread for corrections. See the [native Chat capability matrix](BLOCKERS.md).
 
 Each local project uses one Git repository root and its bound worktrees. Final technical verification and commits inside the connected repository are owner-controlled.
+
+### Windows CLI setup and diagnostics
+
+Discovery checks the inherited PATH, official standalone location, Windows app aliases and npm's configured global prefix. New CLI installs use `%LOCALAPPDATA%\CodexOrc\npm`. CodexOrc refreshes discovery immediately and leaves the system PATH and npm configuration as configured by the user. The CLI continues to use its official credential store, including an explicit `CODEX_HOME`.
+
+If setup fails, open the installation log on the Codex card. It reports the selected Node version, npm launcher, configured global prefix, install directory and verification failure. If it reports that `npm.cmd` is missing, repair the official Node.js installation with its npm component. Use the same catalog action to retry after resolving the logged issue.
 
 ## Develop and build
 

@@ -59,7 +59,7 @@ pub(crate) async fn run_scoped(
     cmd.process_group(0);
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
     #[cfg(windows)]
-    let _job = if scoped.is_some() {
+    let _job = if provider == "codex" {
         Some(super::process_group::WindowsJob::attach(&child).map_err(|e| format!("Could not contain Codex process: {e}"))?)
     } else { None };
     let _group = super::process_group::Group::new(&child);

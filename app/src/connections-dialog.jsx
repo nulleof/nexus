@@ -273,6 +273,17 @@ export function ConnectionsDialog({
   async function connect(item) {
     if (item.kind === 'oauth')
       return work(item.id, async () => {
+        if (codexOnly && item.id === 'codex') {
+          const current = await invoke('use_current_codex_account', {name: loc('Текущий вход в Codex')});
+          if (current) {
+            await onRefreshAccounts();
+            await onCheck(current.id);
+            await onModels();
+            setTab('accounts');
+            setExpanded(current.id);
+            return;
+          }
+        }
         let a = accounts.find(a => a.provider === item.id && checks[a.id]?.status !== 'ready');
         if (!a) {
           a = await invoke('add_account', {
@@ -326,7 +337,10 @@ export function ConnectionsDialog({
       return;
     }
     const installed = agents.some(a => a.id === item.id && a.installed) || jobs[item.id]?.success === true;
-    if (!installed && agents.find(a => a.id === item.id)?.installable) {
+    if (
+      !installed &&
+      (agents.find(a => a.id === item.id)?.installable || (codexOnly && item.id === 'codex'))
+    ) {
       setPendingInstall(item);
       await onInstall(item.id);
     } else await connect(item);

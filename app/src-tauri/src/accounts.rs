@@ -2,6 +2,8 @@
 //! Moved out of lib.rs; shared helpers come from the crate root.
 use super::*;
 
+static PROFILES_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct AccountProfile {
     pub(crate) id: String,
@@ -43,6 +45,7 @@ pub(crate) fn rename_account(id: String, name: String) -> Result<AccountProfile,
     if name.is_empty() || name.chars().count() > 60 {
         return Err("Название должно быть от 1 до 60 символов".into());
     }
+    let _lock = PROFILES_LOCK.lock().map_err(|_| "Account storage is unavailable")?;
     let mut items = load_profiles()?;
     let item = items.iter_mut().find(|a| a.id == id).ok_or("Аккаунт не найден")?;
     item.name = name.to_string();
@@ -58,6 +61,7 @@ pub(crate) fn add_account(provider: String, name: String) -> Result<AccountProfi
     if name.trim().is_empty() || name.len() > 60 {
         return Err("Profile name must be 1–60 characters".into());
     }
+    let _lock = PROFILES_LOCK.lock().map_err(|_| "Account storage is unavailable")?;
     let mut items = load_profiles()?;
     let id = format!("{}-{}", provider, project_id());
     let dir = crate::app_data().join("profiles")
@@ -74,6 +78,40 @@ pub(crate) fn add_account(provider: String, name: String) -> Result<AccountProfi
     save_profiles(&items)?;
     Ok(item)
 }
+
+#[tauri::command]
+pub(crate) async fn use_current_codex_account(name: String) -> Result<Option<AccountProfile>, String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 60 {
+        return Err("Profile name must be 1–60 characters".into());
+    }
+    #[cfg(windows)]
+    let exe = crate::windows_cli::codex().await?;
+    #[cfg(not(windows))]
+    let exe = find_bin("codex").ok_or("Codex CLI is not installed")?;
+    let home_dir = crate::default_codex_home();
+    let home_dir = if home_dir.is_absolute() { home_dir } else { home().join(home_dir) };
+    let mut command = crate::new_command(exe);
+    let output = tokio::time::timeout(Duration::from_secs(15), command
+        .args(["login", "status"]).env("CODEX_HOME", &home_dir)
+        .current_dir(home()).kill_on_drop(true).output())
+        .await.map_err(|_| "Codex login status check timed out")?
+        .map_err(|error| format!("Cannot check the current Codex sign-in: {error}"))?;
+    if !output.status.success() { return Ok(None); }
+    let _lock = PROFILES_LOCK.lock().map_err(|_| "Account storage is unavailable")?;
+    let mut items = load_profiles()?;
+    if let Some(existing) = items.iter().find(|profile| profile.provider == "codex"
+        && PathBuf::from(&profile.config_dir) == home_dir) {
+        return Ok(Some(existing.clone()));
+    }
+    let item = AccountProfile {
+        id: format!("codex-current-{}", project_id()), provider: "codex".into(),
+        name: name.into(), status: "ready".into(), config_dir: home_dir.to_string_lossy().into_owned(),
+    };
+    items.push(item.clone());
+    save_profiles(&items)?;
+    Ok(Some(item))
+}
 #[tauri::command]
 pub(crate) async fn remove_account(state: tauri::State<'_, State>, id: String) -> Result<(), String> {
     // Refuse to delete a profile while its auth process is still running.
@@ -87,13 +125,16 @@ pub(crate) async fn remove_account(state: tauri::State<'_, State>, id: String) -
             return Err("Cancel login and wait for it to stop before removing this profile".into());
         }
     }
-    let mut items = load_profiles()?;
-    let before = items.len();
-    items.retain(|p| p.id != id);
-    if items.len() == before {
-        return Err("Account not found".into());
+    {
+        let _lock = PROFILES_LOCK.lock().map_err(|_| "Account storage is unavailable")?;
+        let mut items = load_profiles()?;
+        let before = items.len();
+        items.retain(|p| p.id != id);
+        if items.len() == before {
+            return Err("Account not found".into());
+        }
+        save_profiles(&items)?;
     }
-    save_profiles(&items)?;
     state.auth_jobs.lock().await.remove(&id);
     state.auth_cancels.lock().await.remove(&id);
     // Credentials intentionally remain on disk; no other profile is affected.
@@ -159,6 +200,10 @@ pub(crate) async fn account_login(
         .into_iter()
         .find(|a| a.id == id)
         .ok_or("Account not found")?;
+    #[cfg(windows)]
+    let bin = if account.provider == "codex" { crate::windows_cli::codex().await? }
+        else { find_bin(&account.provider).ok_or("CLI is not installed")? };
+    #[cfg(not(windows))]
     let bin = find_bin(&account.provider).ok_or("CLI is not installed")?;
     if !["claude", "codex", "gemini"].contains(&account.provider.as_str()) {
         return Err("Unsupported provider".into());
@@ -205,7 +250,7 @@ pub(crate) async fn account_login(
             }
             return;
         }
-        let mut cmd = crate::new_command(bin);
+        let mut cmd = crate::new_command(&bin);
         match account.provider.as_str() {
             "claude" => {
                 cmd.args(["auth", "login"]);
@@ -218,6 +263,7 @@ pub(crate) async fn account_login(
             _ => unreachable!(),
         }
         cmd.current_dir(home())
+            .kill_on_drop(true)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
@@ -225,6 +271,8 @@ pub(crate) async fn account_login(
         match cmd.spawn() {
             Err(e) => auth_update(&app, &jobs, &id, "error", &format!("Cannot start login: {e}")).await,
             Ok(mut child) => {
+                #[cfg(windows)]
+                let group = process_group::WindowsJob::attach(&child).ok();
                 auth_update(&app,&jobs,&id,"waiting","Complete the official provider login in your browser. Codex device login may show a code below.").await;
                 let stdout = child.stdout.take();
                 let stderr = child.stderr.take();
@@ -289,11 +337,15 @@ pub(crate) async fn account_login(
                 if result.is_err() {
                     let _ = child.kill().await;
                 }
-                let _ = t1.await;
-                let _ = t2.await;
+                #[cfg(windows)]
+                drop(group);
+                for mut reader in [t1, t2] {
+                    if tokio::time::timeout(Duration::from_secs(2), &mut reader).await.is_err() { reader.abort(); }
+                }
                 match result {
                     Ok(Ok(exit)) if exit.success() => {
-                        let mut check = crate::new_command(find_bin(&account.provider).unwrap());
+                        let mut check = crate::new_command(&bin);
+                        check.kill_on_drop(true);
                         if account.provider == "claude" {
                             check
                                 .args(["auth", "status"])
@@ -570,14 +622,19 @@ pub(crate) async fn account_quota(id: String) -> Result<QuotaReport, String> {
         };
         return Ok(quota_unavailable(&source, detail));
     }
-    let exe = match find_bin("codex") {
-        Some(p) => p,
-        None => return Ok(quota_unavailable("Codex app-server", "Codex CLI not installed")),
+    #[cfg(windows)]
+    let exe = crate::windows_cli::codex().await;
+    #[cfg(not(windows))]
+    let exe = find_bin("codex").ok_or_else(|| "Codex CLI not installed".to_owned());
+    let exe = match exe {
+        Ok(path) => path,
+        Err(error) => return Ok(quota_unavailable("Codex app-server", &error)),
     };
     let mut child = match crate::new_command(exe)
         .arg("app-server")
         .env("CODEX_HOME", &account.config_dir)
         .current_dir(home())
+        .kill_on_drop(true)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -591,6 +648,8 @@ pub(crate) async fn account_quota(id: String) -> Result<QuotaReport, String> {
             ))
         }
     };
+    #[cfg(windows)]
+    let _job = process_group::WindowsJob::attach(&child).ok();
     let request = async {
         use tokio::io::AsyncWriteExt;
         let mut input = child.stdin.take().ok_or("No stdin")?;
@@ -711,6 +770,13 @@ pub(crate) async fn check_account(id: String) -> Result<AccountCheck, String> {
             detail: "Сервер отклонил сохранённый вход (401, токен истёк). Войдите в аккаунт заново.".into(),
         });
     }
+    #[cfg(windows)]
+    let exe = if account.provider == "codex" {
+        crate::windows_cli::codex().await?
+    } else {
+        find_bin(&account.provider).ok_or("CLI is not installed")?
+    };
+    #[cfg(not(windows))]
     let exe = find_bin(&account.provider).ok_or("CLI is not installed")?;
     let mut cmd = crate::new_command(exe);
     match account.provider.as_str() {
@@ -729,7 +795,7 @@ pub(crate) async fn check_account(id: String) -> Result<AccountCheck, String> {
             })
         }
     }
-    cmd.current_dir(home());
+    cmd.current_dir(home()).kill_on_drop(true);
     let result = tokio::time::timeout(Duration::from_secs(15), cmd.output()).await;
     match result {
         Ok(Ok(out)) => {

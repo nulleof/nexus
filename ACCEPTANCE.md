@@ -25,7 +25,7 @@ CodexOrc is **PARTIALLY DELIVERED**. Full acceptance requires independent native
 | G19 Multiple workers and isolation | PASS | Two real Codex turns overlapped in distinct Git worktrees. One continued to completion after the other was interrupted. |
 | G20 Recovery and deduplication | PASS | A duplicate file request created one delivery. After restarting the installed app, the original thread resumed, the accepted goal and pending delivery remained, and the app refused an unconfirmed resend of the uncertain delivery. |
 | G21 Permissions and cancellation | NOT_VERIFIED | The installed app rejected traversal and a Windows junction and received the actual interrupted turn status. Automated permission tests passed. A new protected action prompting for live user approval was not exercised. |
-| G22 Automated tests | PASS | 38/38 frontend test files and 127/127 Rust tests passed. |
+| G22 Automated tests | PASS | 38/38 frontend test files and 128/128 Rust tests passed for the Windows provider release. |
 | G23 Local commits | PASS | Implementation commit `50f9874` and App Server lifecycle commit `e588a6e` descend from the pinned Nexus baseline. |
 | G24 Autonomous end to end | BLOCKED | Available plugin targets cannot pin a new conversation to the bound project. No authorized native Chat completion and result interface was established. |
 
@@ -64,3 +64,23 @@ The executable fixture uses `--project` followed by `--project-restart` in [scri
 The normal first-attempt walkthrough has 12 required operations for a review with evidence. In CodexOrc, copy the request and open the project, open the attachment folder, paste the conversation link, confirm membership, paste the completed response and import it. In ChatGPT, open a separate chat or branch, paste the request, attach the staged files together, submit, copy the conversation link and copy the completed response.
 
 Selecting Extra High in ChatGPT and attesting it in CodexOrc add two operations. Attesting that the prepared attachments were sent adds one. The full walkthrough therefore has 15 operations. This is a workflow count. Native account clicks have not been measured in a live ChatGPT project. One-time binding, optional early conversation recording, evidence follow-ups and recovery are additional.
+
+## Windows Codex provider acceptance for 0.25.3
+
+| Scenario | Status | Evidence |
+| --- | --- | --- |
+| Standard Windows Node.js and per-user setup | PASS | The packaged application found Node.js v24.11.1 and `C:\Program Files\nodejs\npm.cmd` and queried the configured npm prefix. The test ran with a non-elevated token. |
+| Compatible native CLI and existing authentication | PASS | The Start menu launch connected OpenAI Codex through the catalog action. It reused the existing executable and the current official sign-in without queuing an installer. The same check passed with the official npm `codex.cmd` shim on PATH and with a native npm-installed executable located through a custom `.npmrc` prefix outside PATH. |
+| Fresh npm-installed Codex and Unicode paths | PASS | Starting with no discoverable Codex, the packaged app installed official `@openai/codex` 0.172.0 in a per-user prefix containing spaces, Cyrillic and Japanese characters, refreshed discovery and reused the existing sign-in. |
+| Missing npm | PASS | A packaged test profile with Node and no npm displayed the repair instructions for the npm component. |
+| Failure, cancellation and retry | PASS | The controlled registry first returned HTTP 503, then held a request for cancellation, then redirected to the official npm registry. The same application session completed the subsequent retry. |
+| Signed-out App Server catalog | PASS | With an empty Codex configuration, the installed npm binary exposed GPT-6.2 Sol High and reported that OpenAI sign-in was required. A new device-login flow was outside this credential-preservation check. |
+| Real worker and rework | PASS | The installed app ran two real GPT-6.2 Sol High turns on the same thread. The independent fixture runner observed AC02 fail, then both tests pass. The app staged five artifacts and dispatched one correction after importing the fixture review twice. |
+| Restart and project state | PASS | Restarting from the Start menu restored the conversation chain, two review records and the original worker. No duplicate deliveries were present. |
+| Shell commands inside the worker on the verification host | BLOCKED | OpenAI's Windows provisioning service rejected the worker shell. The independent fixture runner launched Node for the acceptance checks. See [BLOCKERS.md](BLOCKERS.md). |
+
+The installed fixture uses the `--windows-provider-existing`, `--windows-provider-fresh` and `--windows-provider-no-npm` modes in [scripts/smoke-installed.mjs](scripts/smoke-installed.mjs). Each uses a disposable app data folder. The failure fixture controls npm responses on loopback. The successful download comes from the official npm registry. The Start menu shortcut and application package were produced by NSIS.
+
+The unsigned x64 installer SHA-256 is `F967A45DEDC95DD1CBC772815BD30540621635AE8F7BE561B0D51804A324C87B`. The regression suite passed 38 frontend suites and 128 Rust tests.
+
+The `--project-host-tests` fixture recorded turns `01a226e2-05a8-7572-a369-9f536755e0c6` and `01a226e3-3f6d-7bd1-9ef0-84495ec1f08f` on thread `01a226e2-038f-7ab3-ade3-24152ef94dfd`. It verified the preserved acceptance contract and restored the state with `--project-restart`. The ChatGPT links and reviews were fixtures.

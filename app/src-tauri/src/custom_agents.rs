@@ -220,19 +220,24 @@ async fn connect_inner(manifest: Manifest, workspace: &str) -> Result<CustomAgen
     let id = format!("custom-{:x}", hasher.finish());
     let prefix = crate::app_data().join("custom").join(&id);
     let bin = if let Some(package) = &manifest.npm_package {
-        let node = node_bin().ok_or("Для установки нужен Node.js 22+")?;
-        let npm = node.join("../lib/node_modules/npm/bin/npm-cli.js");
-        if manifest.executable.contains('/') {
+        if manifest.executable.contains(['/', '\\']) {
             return Err("Для npm-пакета укажите имя команды, а не путь".into());
         }
-        let mut cmd = crate::new_command(node.join("node"));
-        cmd.arg(npm)
-            .args(["install", "-g", package, "--no-audit", "--no-fund"])
-            .env("NPM_CONFIG_PREFIX", &prefix)
-            .env(
-                "PATH",
-                format!("{}:{}", node.display(), std::env::var("PATH").unwrap_or_default()),
-            )
+        #[cfg(windows)]
+        let mut cmd = crate::windows_cli::Npm::discover()?.command()?;
+        #[cfg(not(windows))]
+        let mut cmd = {
+            let node = node_bin().ok_or("Для установки нужен Node.js 22+")?;
+            let inherited = std::env::var_os("PATH").unwrap_or_default();
+            let path = std::env::join_paths(std::iter::once(node.clone()).chain(std::env::split_paths(&inherited)))
+                .map_err(|e| e.to_string())?;
+            let mut cmd = crate::new_command(node.join("node"));
+            cmd.arg(node.join("../lib/node_modules/npm/bin/npm-cli.js")).env("PATH", path);
+            cmd
+        };
+        cmd.args(["install", "-g", package, "--no-audit", "--no-fund"])
+            .arg("--prefix")
+            .arg(&prefix)
             .kill_on_drop(true)
             .current_dir(home());
         let output = tokio::time::timeout(Duration::from_secs(180), cmd.output())
@@ -242,7 +247,15 @@ async fn connect_inner(manifest: Manifest, workspace: &str) -> Result<CustomAgen
         if !output.status.success() {
             return Err(format!("Пакет не установлен ({})", output.status));
         }
-        prefix.join("bin").join(&manifest.executable)
+        #[cfg(windows)]
+        let installed = crate::exe_names(&manifest.executable)
+            .into_iter()
+            .map(|name| prefix.join(name))
+            .find(|file| file.is_file())
+            .ok_or("Исполняемый файл агента не найден")?;
+        #[cfg(not(windows))]
+        let installed = prefix.join("bin").join(&manifest.executable);
+        installed
     } else if std::path::Path::new(&manifest.executable).is_absolute() {
         PathBuf::from(&manifest.executable)
     } else {
