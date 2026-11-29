@@ -1,6 +1,6 @@
 # CodexOrc — Product and Technical Specification
 
-**Version:** 1.0  
+**Version:** 1.1<br>
 **Product:** CodexOrc  
 **Platform:** Windows 11 x64  
 **Upstream:** https://github.com/chromealex/nexus  
@@ -33,7 +33,7 @@ The human should be able to discuss a product, agree on acceptance criteria, aut
 3. Deliver a native Windows desktop application.
 4. Support only ChatGPT and Codex in the user-facing product.
 5. Use the actual native ChatGPT Chat product, not ChatGPT Work.
-6. Support binding existing ChatGPT project conversations.
+6. Support binding an existing native ChatGPT Project and its primary discussion conversation. Keep the existing single-conversation strategy available.
 7. ChatGPT reasoning effort: Extra High.
 8. Codex model: GPT-6.2 Sol.
 9. Codex reasoning effort: High.
@@ -61,7 +61,7 @@ The user selects:
 
 - Project name.
 - Local repository directory or directories.
-- Existing ChatGPT conversation.
+- Existing native ChatGPT Project and its primary discussion conversation, or an existing ChatGPT conversation for the single-conversation strategy.
 - Codex account.
 - Codex worker configuration.
 - Authorized filesystem scope.
@@ -77,7 +77,7 @@ Once configured, project bindings persist across application restarts.
 
 ## 3.2 Daily workflow
 
-The user opens the project and communicates with its primary ChatGPT conversation.
+The user opens the project and communicates with its primary ChatGPT conversation. Review rounds may use separate native conversations inside the same confirmed ChatGPT Project.
 
 ChatGPT can request project files and inspect available evidence.
 
@@ -250,14 +250,14 @@ Before extensive Windows porting or orchestration implementation, verify the act
 
 Required capabilities:
 
-- Bind a specific existing ChatGPT conversation.
+- Bind and open a specific existing native ChatGPT Project and its primary conversation.
 - Preserve its native project context.
 - Receive orchestrator commands.
 - Deliver messages to that conversation.
 - Deliver file attachments.
 - Receive generated artifacts.
 - Detect completed responses.
-- Continue the conversation following a worker completion event.
+- Continue the current conversation, branch it inside the project, or create a native conversation inside the confirmed project following a worker completion event.
 - Verify the selected reasoning effort where possible.
 
 Consult current official documentation and actual installed provider capabilities.
@@ -343,6 +343,16 @@ Verify Extra High reasoning effort using supported provider information.
 
 If only manual verification is available, display that distinction.
 
+## 8.1 Project continuation
+
+The permanent project-first binding records the native project reference and how the owner verified its identity. An existing single-conversation binding remains supported. A project's active review may continue in another native conversation inside the same project. CodexOrc rejects a conversation link that names another project and records user confirmation when provider membership cannot be checked. An approved contract, review history and Codex threads survive a conversation change.
+
+Select the first available strategy that satisfies project scope and full transport requirements. The order is existing native conversation, in-project branch, new in-project conversation, then assisted handoff. A project-first assisted handoff opens the confirmed project or its recorded review conversation, prepares the message and a single evidence folder, and imports the completed response after user confirmation.
+
+Store a chain of local conversation IDs, native links, the project reference, previous record, goal, iteration, purpose, capsule, evidence, reasoning verification, response status and creation time. Reserve one review handoff per goal, iteration and implementation revision. A restart must keep the same reservation and any confirmed native link. The owner checks uncertain submissions before resending.
+
+Generate a versioned capsule deterministically from the approved contract, latest criterion states and prior findings, worker assignments, implementation revision, evidence, unresolved checks and remaining execution budget. The protocol version and next action travel with the capsule. Use project memory only as supplementary context. Handle the review and any authorized correction in one local transaction so a replay cannot dispatch duplicate work.
+
 Never report an unverified model setting as confirmed.
 
 # 9. Codex Adapter
@@ -395,6 +405,7 @@ Each project contains:
 - Name.
 - Authorized repository roots.
 - Primary ChatGPT conversation binding.
+- Native ChatGPT Project binding, active orchestration conversation, and continuation chain.
 - Codex account binding.
 - One or more worker bindings.
 - Project instructions.
@@ -589,7 +600,7 @@ CodexOrc:
 4. Determines its content type.
 5. Creates an artifact reference.
 6. Prepares the file for delivery.
-7. Delivers it to the same bound ChatGPT conversation through the supported transport.
+7. Delivers it to the bound conversation for the current review, inside the confirmed native project when using project continuation.
 8. Confirms delivery or records a pending delivery.
 9. Allows ChatGPT to continue processing where supported.
 
@@ -1366,7 +1377,7 @@ After initial setup and one Product Goal authorization:
 - No manual file forwarding.
 - No manual continuation messages.
 - No extra LLM for monitoring.
-- No replacement ChatGPT conversation.
+- Every review conversation stays inside the same confirmed native ChatGPT Project in project continuation mode.
 - No replacement model.
 - Visible worker progress.
 - Persistent execution history.
@@ -1564,7 +1575,7 @@ Do not implement:
 
 # 33. Definition of done
 
-CodexOrc is complete only when the user can install it on Windows, configure a real project, bind the required ChatGPT conversation and Codex workers, discuss a goal, approve it once, and observe the implementation-review-rework cycle proceed to verified acceptance without manually coordinating messages or files.
+CodexOrc is complete only when the user can install it on Windows, bind a real native ChatGPT Project or use the supported single-conversation strategy, configure Codex workers, approve a goal once, and observe the implementation-review-rework cycle reach verified acceptance without manually coordinating messages or files.
 
 An installer alone is not completion.
 

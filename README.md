@@ -1,16 +1,17 @@
 # CodexOrc
 
-CodexOrc is a Windows 11 x64 desktop app for coordinating an existing ChatGPT conversation and local Codex workers. It uses the Nexus project, chat, account and worktree interface. Files, goals, evidence and delivery history are stored locally.
+CodexOrc is a Windows 11 x64 desktop app for coordinating a native ChatGPT Project or an existing ChatGPT conversation with local Codex workers. It uses the Nexus project, chat, account and worktree interface. Files, goals, evidence and delivery history are stored locally.
 
 ## Install and bind a project
 
-1. Run the unsigned `CodexOrc_0.25.1_x64-setup.exe` installer and launch **CodexOrc** from the Start menu. Windows needs WebView2, Git for Windows and access to the official Codex CLI.
+1. Run the unsigned `CodexOrc_0.25.2_x64-setup.exe` installer and launch **CodexOrc** from the Start menu. Windows needs WebView2, Git for Windows and access to the official Codex CLI.
 2. Sign into Codex with ChatGPT. Reuse the official CLI sign-in with **Current Codex sign-in**, or configure a dedicated Codex profile in **Agents and connections**. The app checks the signed-in model catalog for GPT-6.2 Sol and High.
 3. Create a project in the sidebar and select the root of a local Git repository.
-4. Open **ChatGPT** in the CodexOrc header. Paste the existing conversation URL from its native ChatGPT project, save, and choose **Open ChatGPT**. Pick **Extra High** in the native composer and record your check in CodexOrc.
+4. Open **ChatGPT** in the CodexOrc header. Enter the primary discussion conversation URL. Expand **Bind existing ChatGPT project**, enter the copied project URL and confirm that the primary conversation appears inside it. Save the project binding. For single-conversation mode, save only the conversation using **Save**.
 5. Create a worker or bind an existing Nexus worker chat. A separate Git worktree is available when creating a worker. Give ChatGPT the project and worker IDs and use the [initialization instructions](prompts/PROJECT_INIT.md).
 6. Import the completed `CREATE_GOAL` JSON and approve the displayed contract once. Import `ASSIGN_TASK` and any downloaded ChatGPT files it references. CodexOrc dispatches the task and shows live progress.
-7. Prepare the review delivery in the ChatGPT outbox. Paste its text and attach the selected files in the original conversation. Confirm delivery in CodexOrc. Import ChatGPT's completed review and any corrective task.
+7. For a project review, choose **Copy request and open ChatGPT**. Start or branch a review conversation inside the opened project, select **Extra High** if available, paste the prepared message and attach the staged files using **Open attachment folder**. Send the message. For single-conversation mode, use the original outbox workflow in the saved conversation.
+8. Paste the review conversation link and ChatGPT's complete structured reply into the same pending review card. Confirm project membership and record any effort or attachment checks you made. Choose **Import review and continue**. CodexOrc validates the reply and dispatches any in-scope correction to the existing worker. Open **Project conversation history** to see earlier review links.
 
 Native Chat handoffs require user action. The review loop uses the same Codex thread for corrections. See the [native Chat capability matrix](BLOCKERS.md).
 

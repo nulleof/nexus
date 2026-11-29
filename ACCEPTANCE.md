@@ -9,25 +9,25 @@ CodexOrc is **PARTIALLY DELIVERED**. Full acceptance requires independent native
 | G03 Nexus project and worker functionality | PASS | The installed app created a project and a worker chat in the calculator repository and ran real Codex. |
 | G04 Codex authentication | PASS | The installed App Server returned the existing official ChatGPT account. A fresh sign-in interaction was outside this smoke run. |
 | G05 GPT-6.2 Sol and High | PASS | The live catalog listed GPT-6.2 Sol with High and the real App Server thread response verified both settings. |
-| G06 Existing native Chat conversation | NOT_VERIFIED | No existing native project conversation was supplied for the acceptance run. The saved original-link path was exercised with a fixture identity. |
-| G07 Native Chat Extra High | NOT_VERIFIED | Native selection can be attested by the owner. The app has no provider API for its effective setting. |
-| G08 ChatGPT to Codex task | NOT_VERIFIED | Two fixture commands dispatched to real Codex. The native Chat side was not present. |
-| G09 Codex to ChatGPT result | NOT_VERIFIED | A real worker result and review package were prepared in the installed app. Neither was sent to a native conversation. |
+| G06 Existing native Chat conversation | NOT_VERIFIED | An authenticated native project and primary conversation were requested. Binding and restoration were exercised with fixture identities. |
+| G07 Native Chat Extra High | NOT_VERIFIED | Native selection can be attested per review conversation. The app has no provider API for the effective setting. |
+| G08 ChatGPT to Codex task | NOT_VERIFIED | An initial assignment and a corrective task derived from a fixture review dispatched to real Codex. Native Chat delivery was not exercised. |
+| G09 Codex to ChatGPT result | NOT_VERIFIED | The installed app prepared an actual worker result, capsule and review package. Native Chat receipt was not observed. |
 | G10 ChatGPT to Codex file | NOT_VERIFIED | The native picker staged the fixture document byte for byte, and real Codex read its heading. No actual native Chat artifact was supplied. |
-| G11 Codex to ChatGPT file | NOT_VERIFIED | The installed outbox prepared five result and evidence attachments. Upload into a native conversation was not observed. |
+| G11 Codex to ChatGPT file | NOT_VERIFIED | The installed outbox prepared five result and evidence files and opened their collection folder. Upload into a native conversation was not observed. |
 | G12 ChatGPT file request | NOT_VERIFIED | An imported fixture request staged the intended local file once and rejected traversal. No real native Chat request was supplied. |
 | G13 Visible live progress | PASS | The installed WebView displayed the GPT-6.2 Sol worker, the Running state, and streamed text during round two. |
 | G14 No additional model for monitoring | PASS | Heartbeat checks read local state and App Server events. No model call is used to monitor progress or completion. |
-| G15 Independent ChatGPT rejection | BLOCKED | The acceptance fixture produces a real failure. No independent native Chat review was observed. |
-| G16 Unattended rework | BLOCKED | The native Chat response must be imported by the owner. |
+| G15 Independent ChatGPT rejection | BLOCKED | The live Codex fixture produced a real failure. Project-scoped delivery and receipt remain blocked for autonomous rejection. An owner-mediated native rejection was not exercised. |
+| G16 Unattended rework | BLOCKED | Importing the native response requires the owner. The local correction is automatically scheduled once validation succeeds. |
 | G17 Existing worker context | PASS | Both real turns used thread `01a2264f-5f14-7700-89f0-5981a8117cf7` with distinct turn IDs. |
-| G18 Independent ChatGPT acceptance | BLOCKED | Requires a real native reviewer and the blocked autonomous handoff. |
+| G18 Independent ChatGPT acceptance | BLOCKED | Actual independent native acceptance remains unverified in assisted mode and blocked for the autonomous cycle. |
 | G19 Multiple workers and isolation | PASS | Two real Codex turns overlapped in distinct Git worktrees. One continued to completion after the other was interrupted. |
 | G20 Recovery and deduplication | PASS | A duplicate file request created one delivery. After restarting the installed app, the original thread resumed, the accepted goal and pending delivery remained, and the app refused an unconfirmed resend of the uncertain delivery. |
 | G21 Permissions and cancellation | NOT_VERIFIED | The installed app rejected traversal and a Windows junction and received the actual interrupted turn status. Automated permission tests passed. A new protected action prompting for live user approval was not exercised. |
-| G22 Automated tests | PASS | 38/38 frontend test files and 124/124 Rust tests passed. |
+| G22 Automated tests | PASS | 38/38 frontend test files and 127/127 Rust tests passed. |
 | G23 Local commits | PASS | Implementation commit `50f9874` and App Server lifecycle commit `e588a6e` descend from the pinned Nexus baseline. |
-| G24 Autonomous end to end | BLOCKED | Current supported native Chat capabilities do not provide resume-on-completion, external message delivery or response completion events for a bound native Chat. |
+| G24 Autonomous end to end | BLOCKED | Available plugin targets cannot pin a new conversation to the bound project. No authorized native Chat completion and result interface was established. |
 
 ## Installed calculator run
 
@@ -37,4 +37,30 @@ Round 1 turn `01a2264f-61d6-77c2-8aca-0d5a97ae7802` implemented the controlled f
 
 After restarting, the original worker completed turn `01a22651-9a1e-7c51-a8fa-b53716557195`. Codex confirmed interruption of concurrent turn `01a22651-9c06-7f83-bf7d-9c172b3b5de3` in the other worktree.
 
-The executable protocol fixture is in [scripts/smoke-installed.mjs](scripts/smoke-installed.mjs).
+## Project continuation acceptance
+
+| Gate | Status | Evidence |
+| --- | --- | --- |
+| PC01 Project-first binding | PASS | Installed app bound a fixture project and its primary conversation after explicit confirmation. The original single-conversation API remains available. |
+| PC02 Conversation chain and deduplication | PASS | The installed fixture retained the primary and two review records with links between rounds. Reimporting the first result dispatched one correction in total. |
+| PC03 Deterministic context capsule | PASS | A Rust test reproduced the stored package after serialization. The live worker fixture generated a capsule with the exact approved contract, revision and evidence. |
+| PC04 Actual native project membership | NOT_VERIFIED | The installed app rejected a conflicting project URL. A qualified link still requires explicit confirmation. Membership of a real native chat was not observed. |
+| PC05 Separate native conversation review | NOT_VERIFIED | The two separate imported links and responses in the installed test were fixtures. No real ChatGPT reviewer was connected. |
+| PC06 Cross-conversation acceptance continuity | PASS | The installed fixture retained the approved contract, earlier rejection and original worker. It refused an obsolete revision before importing the final fixture review. |
+| PC07 Automatic local rework after import | PASS | Importing a test rejection with a correction launched a second real GPT-6.2 Sol High turn on the original thread without a separate rework command. |
+| PC08 Restart recovery | PASS | After restart, the installed app recovered the project reference, three conversation records, two correlated reviews and the original Codex thread. |
+| PC09 Assisted versus autonomous classification | PASS | The installed capability check returned `ASSISTED_PROJECT` with `autonomous: false`. No native provider response was synthesized as evidence. |
+
+### Installed 0.25.2 project run
+
+The unsigned x64 installer installed, launched, stayed in the tray on window close, restarted and uninstalled. Installer SHA-256 is `4CF0D726FB79F6636565378AC16BDB3DA0F83A5AF4B9D3B3CA91998D938CFAEB`.
+
+Real Codex turn `01a22698-1c0e-7492-8300-e0054affbc32` failed AC02 and staged five files. Importing a fixture rejection scheduled turn `01a22699-4ed2-7052-9302-2bc82d9d1329` in the same thread `01a22698-18c7-7210-a111-e835d356c82a`. The corrected implementation passed both tests. The isolated calculator commit is `8b8c9fd`. The two native conversation references and reviews were fixture data. Extra High for both records remained `UNVERIFIED`.
+
+The executable fixture uses `--project` followed by `--project-restart` in [scripts/smoke-installed.mjs](scripts/smoke-installed.mjs).
+
+## Manual operations per assisted project review
+
+The normal first-attempt walkthrough has 12 required operations for a review with evidence. In CodexOrc, copy the request and open the project, open the attachment folder, paste the conversation link, confirm membership, paste the completed response and import it. In ChatGPT, open a separate chat or branch, paste the request, attach the staged files together, submit, copy the conversation link and copy the completed response.
+
+Selecting Extra High in ChatGPT and attesting it in CodexOrc add two operations. Attesting that the prepared attachments were sent adds one. The full walkthrough therefore has 15 operations. This is a workflow count. Native account clicks have not been measured in a live ChatGPT project. One-time binding, optional early conversation recording, evidence follow-ups and recovery are additional.

@@ -1,5 +1,29 @@
 // English interface strings. Keys are the Russian source strings.
 export default {
+  'Я отправил подготовленные вложения в этот разговор':
+    'I sent the prepared attachments in this conversation',
+  'Открыть проект ChatGPT': 'Open ChatGPT project',
+  'Привязать существующий проект ChatGPT': 'Bind existing ChatGPT project',
+  'Ссылка на проект ChatGPT': 'ChatGPT project link',
+  'Я проверил проект и основной разговор в ChatGPT':
+    'I checked the project and primary conversation in ChatGPT',
+  'Сохранить привязку проекта': 'Save project binding',
+  'Проверка в проекте ChatGPT': 'Review in ChatGPT project',
+  'Продолжите в сохранённом разговоре проекта.': 'Continue in the saved project conversation.',
+  'Откройте или создайте отдельный разговор в привязанном проекте.':
+    'Open or create a separate conversation in the bound project.',
+  'Скопировать запрос и открыть ChatGPT': 'Copy request and open ChatGPT',
+  'Открыть папку вложений': 'Open attachment folder',
+  'Запрос скопирован': 'Request copied',
+  'Ссылка на разговор проверки': 'Review conversation link',
+  'Этот разговор есть в привязанном проекте ChatGPT':
+    'This conversation appears in the bound ChatGPT project',
+  'Готовый результат проверки из ChatGPT': 'Completed ChatGPT review',
+  'Запомнить разговор проверки': 'Save review conversation',
+  'Импортировать проверку и продолжить': 'Import review and continue',
+  'История разговоров проекта': 'Project conversation history',
+  'Extra High не подтверждён': 'Extra High unverified',
+  'Extra High проверен владельцем': 'Extra High checked by the owner',
   'Агенты Codex': 'Codex workers',
   'Аккаунт Codex': 'Codex account',
   'Владелец проверил Extra High в ChatGPT': 'I checked Extra High in ChatGPT',

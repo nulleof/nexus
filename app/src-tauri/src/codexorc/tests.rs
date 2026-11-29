@@ -3,6 +3,238 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
+const PROJECT_URL: &str = "https://chatgpt.com/g/g-p-project-fixture/project";
+const FIRST_REVIEW: &str = "https://chatgpt.com/g/g-p-project-fixture/c/fixture-review-one";
+const SECOND_REVIEW: &str = "https://chatgpt.com/c/fixture-review-two";
+
+fn project_pending() -> Bridge {
+    let mut state = proposed();
+    super::continuation::bind(
+        &mut state,
+        PROJECT_URL,
+        "https://chatgpt.com/c/test-fixture",
+        true,
+        100,
+    )
+    .unwrap();
+    let goal = state.active_mut().unwrap();
+    goal.approved_at = Some(120);
+    goal.state = GoalState::Approved;
+    let mut task = message(
+        "ASSIGN_TASK",
+        json!({"worker_id":"coder","prompt":"Implement the goal",
+        "evidence_paths":["test.log"]}),
+        "assignment",
+    );
+    task["task_id"] = json!("round-one");
+    import(&mut state, task).unwrap();
+    state.artifacts.push(Artifact {
+        id: "proof".into(),
+        project_id: state.project_id.clone(),
+        goal_id: Some("calculator-v1".into()),
+        task_id: Some("round-one".into()),
+        producer: "repository".into(),
+        filename: "test.log".into(),
+        content_type: "text/plain".into(),
+        size: 1,
+        hash: "hash".into(),
+        revision: "hash".into(),
+        at: 140,
+        recipient: "orchestrator".into(),
+    });
+    let goal = state.active_mut().unwrap();
+    goal.tasks[0].state = TaskState::Completed;
+    goal.state = GoalState::ReviewPending;
+    goal.review_revision = Some("revision-one".into());
+    goal.review_artifacts = vec!["proof".into()];
+    super::continuation::queue(&mut state, 150).unwrap();
+    state
+}
+
+fn project_report(state: &Bridge, status: &str) -> Value {
+    let goal = state.active().unwrap();
+    let mut report = json!({
+        "capsule_id":state.active_conversation,"project_id":state.project_id,"goal_id":goal.id,
+        "revision":goal.review_revision,
+        "criteria":[{"id":"AC01","status":"PASS","reason":"Addition passed","evidence":["proof"]},
+            {"id":"AC02","status":status,"reason":"Multiplication result checked","evidence":["proof"]}],
+    });
+    if status == "FAIL" {
+        report["correction"] = json!({"worker_id":"coder","prompt":"Correct multiplication in scope"});
+    }
+    report
+}
+
+#[test]
+fn project_binding_is_confirmed_and_normalizes_project_slug() {
+    use super::continuation::*;
+    let mut state = Bridge::new("calculator".into());
+    let url = "https://chatgpt.com/g/g-p-aabbccddeeff11223344556677889900-name/project";
+    let primary = "https://chatgpt.com/g/g-p-aabbccddeeff11223344556677889900/c/discussion-fixture";
+    assert!(bind(&mut state, url, primary, false, 100).is_err());
+    assert!(bind(&mut state, url, FIRST_REVIEW, true, 100).is_err());
+    bind(&mut state, url, primary, true, 100).unwrap();
+    bind(
+        &mut state,
+        url,
+        "https://chatgpt.com/c/discussion-fixture",
+        true,
+        150,
+    )
+    .unwrap();
+    assert_eq!(state.conversations.len(), 1);
+    assert_eq!(
+        state.conversations[0].membership,
+        Verification::UserConfirmedWithMatchingLink
+    );
+    assert_eq!(
+        state.continuation_capabilities().strategy,
+        Strategy::AssistedProject
+    );
+    assert_eq!(
+        select_strategy(
+            true,
+            &[Strategy::NewProjectConversation, Strategy::BranchInProject]
+        ),
+        Strategy::BranchInProject
+    );
+    assert_eq!(
+        select_strategy(false, &[Strategy::BranchInProject]),
+        Strategy::AssistedExisting
+    );
+    assert!(project_link("https://chatgpt.com.invalid/g/g-p-project-fixture/project").is_err());
+}
+
+#[test]
+fn queued_capsule_is_exact_deterministic_and_survives_a_restart() {
+    let mut state = project_pending();
+    let id = state.active_conversation.clone().unwrap();
+    let before = serde_json::to_vec(&state).unwrap();
+    let mut restored: Bridge = serde_json::from_slice(&before).unwrap();
+    super::continuation::queue(&mut restored, 400).unwrap();
+    assert_eq!(before, serde_json::to_vec(&restored).unwrap());
+    let capsule = state.conversations.last().unwrap().capsule.as_ref().unwrap();
+    assert_eq!(capsule["approved_contract"]["criteria"][0]["id"], "AC01");
+    assert_eq!(
+        capsule["approved_contract"]["criteria"][0]["description"],
+        "Addition works"
+    );
+    assert_eq!(
+        capsule["remaining_budget"]["execution_seconds_at_preparation"],
+        3570
+    );
+    assert_eq!(
+        state.deliveries.last().unwrap().continuation_id.as_ref(),
+        Some(&id)
+    );
+    assert!(
+        super::continuation::confirm(&mut state, &id, "https://chatgpt.com/c/test-fixture", true, false)
+            .is_err()
+    );
+    assert!(super::continuation::confirm(
+        &mut state,
+        &id,
+        "https://chatgpt.com/g/g-p-other/c/fixture-review-one",
+        true,
+        false
+    )
+    .is_err());
+    super::continuation::confirm(&mut state, &id, FIRST_REVIEW, true, false).unwrap();
+    assert!(super::continuation::confirm(&mut state, &id, SECOND_REVIEW, true, false).is_err());
+    assert_eq!(
+        state.conversations.last().unwrap().native_url.as_deref(),
+        Some(FIRST_REVIEW)
+    );
+}
+
+#[test]
+fn separate_project_reviews_preserve_contract_and_dispatch_rework_once() {
+    use super::continuation::*;
+    let mut state = project_pending();
+    let first = project_report(&state, "FAIL").to_string();
+    let path = Path::new(".");
+    assert!(super::continuation::import(
+        &mut state,
+        path,
+        FIRST_REVIEW,
+        false,
+        false,
+        false,
+        parse_report(&first).unwrap()
+    )
+    .is_err());
+    import_review(&mut state, FIRST_REVIEW, &first);
+    import_review(&mut state, FIRST_REVIEW, &first);
+    assert_eq!(state.active().unwrap().tasks.len(), 2);
+    assert_eq!(state.active().unwrap().tasks[1].spec.evidence_paths, ["test.log"]);
+    assert_eq!(state.workers[0].thread.as_deref(), Some("retained-thread"));
+    let first_id = state.active_conversation.clone();
+    let goal = state.active_mut().unwrap();
+    assert_eq!(goal.iteration, 2);
+    assert_eq!(goal.reviews[0].conversation_id, first_id);
+    goal.tasks[1].state = TaskState::Completed;
+    goal.state = GoalState::ReviewPending;
+    goal.review_revision = Some("revision-two".into());
+    goal.review_artifacts = vec!["proof".into()];
+    queue(&mut state, 180).unwrap();
+    let record = state.conversations.last().unwrap();
+    assert_eq!(record.previous_id, first_id);
+    assert_eq!(
+        record.capsule.as_ref().unwrap()["previous_review"]["criteria"][1]["status"],
+        "FAIL"
+    );
+    let mut second = project_report(&state, "PASS");
+    second["revision"] = json!("revision-one");
+    assert!(super::continuation::import(
+        &mut state,
+        path,
+        SECOND_REVIEW,
+        true,
+        false,
+        false,
+        parse_report(&second.to_string()).unwrap()
+    )
+    .is_err());
+    second = project_report(&state, "PASS");
+    second["goal_id"] = json!("unrelated");
+    assert!(super::continuation::import(
+        &mut state,
+        path,
+        SECOND_REVIEW,
+        true,
+        false,
+        false,
+        parse_report(&second.to_string()).unwrap()
+    )
+    .is_err());
+    second = project_report(&state, "PASS");
+    second["criteria"][0]["description"] = json!("Changed contract");
+    assert!(parse_report(&second.to_string()).is_err());
+    second = project_report(&state, "PASS");
+    second["criteria"][0]["evidence"] = json!([]);
+    assert!(super::continuation::import(
+        &mut state,
+        path,
+        SECOND_REVIEW,
+        true,
+        false,
+        false,
+        parse_report(&second.to_string()).unwrap()
+    )
+    .is_err());
+    let accepted = project_report(&state, "PASS").to_string();
+    import_review(&mut state, SECOND_REVIEW, &accepted);
+    assert_eq!(state.conversations.len(), 3);
+    assert_eq!(state.active().unwrap().state, GoalState::Accepted);
+    assert_eq!(state.active().unwrap().reviews.len(), 2);
+    assert_eq!(state.conversations[2].reasoning, Verification::Unverified);
+}
+
+fn import_review(state: &mut Bridge, url: &str, input: &str) {
+    let report = super::continuation::parse_report(input).unwrap();
+    super::continuation::import(state, Path::new("."), url, true, false, true, report).unwrap();
+}
+
 fn message(kind: &str, payload: Value, id: &str) -> Value {
     json!({
         "protocol":"codexorc/1","message_id":id,"project_id":"calculator",

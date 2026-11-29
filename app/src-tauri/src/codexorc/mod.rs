@@ -1,4 +1,5 @@
 mod commands;
+mod continuation;
 mod files;
 mod protocol;
 mod state;
@@ -182,6 +183,11 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         return Err("Execution limits are out of range".into());
     }
     transaction(&project_id, |state| {
+        if state.native_project.is_some() && state.conversation.as_ref() != Some(&url) {
+            return Err(
+                "The primary discussion conversation belongs to a permanent ChatGPT project binding".into(),
+            );
+        }
         if state
             .goals
             .last()
@@ -216,6 +222,78 @@ pub fn orc_bind(project_id: String, settings: Settings) -> Result<Bridge, String
         state.max_iterations = settings.max_iterations;
         Ok(state.clone())
     })
+}
+
+#[tauri::command]
+pub fn orc_bind_project(
+    project_id: String,
+    project_url: String,
+    primary_url: String,
+    confirmed: bool,
+) -> Result<Bridge, String> {
+    let project = project(&project_id)?;
+    validate_workspace(Path::new(&project.workspace))?;
+    transaction(&project_id, |state| {
+        continuation::bind(state, &project_url, &primary_url, confirmed, unix_seconds())?;
+        Ok(state.clone())
+    })
+}
+
+#[tauri::command]
+pub fn orc_continuation_capabilities(project_id: String) -> Result<continuation::Capabilities, String> {
+    Ok(orc_state(project_id)?.continuation_capabilities())
+}
+
+#[tauri::command]
+pub async fn orc_open_project(project_id: String) -> Result<(), String> {
+    let state = orc_state(project_id)?;
+    let project = state.native_project.ok_or("ChatGPT project is not bound")?;
+    let (_, url) = continuation::project_link(&project.url)?;
+    crate::open_external(url).await
+}
+
+#[tauri::command]
+pub fn orc_confirm_continuation(
+    project_id: String,
+    continuation_id: String,
+    conversation_url: String,
+    confirmed: bool,
+    extra_high: bool,
+) -> Result<Bridge, String> {
+    project(&project_id)?;
+    transaction(&project_id, |state| {
+        continuation::confirm(state, &continuation_id, &conversation_url, confirmed, extra_high)?;
+        Ok(state.clone())
+    })
+}
+
+#[tauri::command]
+pub fn orc_import_project_review(
+    app: AppHandle,
+    project_id: String,
+    conversation_url: String,
+    confirmed: bool,
+    extra_high: bool,
+    evidence_sent: Option<bool>,
+    input: String,
+) -> Result<Bridge, String> {
+    let project = project(&project_id)?;
+    let root = validate_workspace(Path::new(&project.workspace))?;
+    let report = continuation::parse_report(&input)?;
+    let state = transaction(&project_id, |state| {
+        continuation::import(
+            state,
+            &root,
+            &conversation_url,
+            confirmed,
+            extra_high,
+            evidence_sent.unwrap_or(false),
+            report,
+        )?;
+        Ok(state.clone())
+    })?;
+    worker::schedule(&app, &project_id);
+    Ok(state)
 }
 
 pub fn account_config(id: &str) -> Result<String, String> {
@@ -292,6 +370,16 @@ pub fn orc_receive(
         }
         state.recover();
         for row in rows {
+            if state.native_project.is_some()
+                && matches!(
+                    row.command,
+                    protocol::Command::SubmitReview(_)
+                        | protocol::Command::AcceptGoal(_)
+                        | protocol::Command::RequestRework(_)
+                )
+            {
+                return Err("Import reviews and corrections through the current project continuation".into());
+            }
             commands::apply(state, &root, row)?;
         }
         Ok(state.clone())
@@ -415,6 +503,18 @@ pub fn orc_retry_task(app: AppHandle, project_id: String, task_id: String) -> Re
 #[tauri::command]
 pub async fn orc_open_chat(project_id: String, delivery_id: Option<String>) -> Result<(), String> {
     let state = orc_state(project_id)?;
+    if let Some(record) = delivery_id
+        .as_ref()
+        .and_then(|id| state.deliveries.iter().find(|item| item.id == *id))
+        .and_then(|item| item.continuation_id.as_ref())
+        .and_then(|id| state.conversations.iter().find(|record| record.id == *id))
+    {
+        if let Some(url) = &record.native_url {
+            return crate::open_external(conversation(url)?).await;
+        }
+        let project = state.native_project.ok_or("ChatGPT project is not bound")?;
+        return crate::open_external(continuation::project_link(&project.url)?.1).await;
+    }
     let target = match delivery_id {
         Some(id) => state
             .deliveries
@@ -465,6 +565,27 @@ pub struct Prepared {
 }
 
 #[tauri::command]
+pub fn orc_open_review_files(project_id: String, delivery_id: String) -> Result<(), String> {
+    let state = orc_state(project_id)?;
+    let item = state
+        .deliveries
+        .iter()
+        .find(|item| item.id == delivery_id && item.continuation_id.is_some())
+        .ok_or("Review delivery was not found")?;
+    let (dir, _) = files::review_files(&state.project_id, item, &state.artifacts)?;
+    #[cfg(windows)]
+    return crate::windows_desktop::open(dir.as_os_str());
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("open")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+}
+
+#[tauri::command]
 pub fn orc_prepare(project_id: String, delivery_id: String, retry: bool) -> Result<Prepared, String> {
     project(&project_id)?;
     let prepared = transaction(&project_id, |state| {
@@ -477,18 +598,21 @@ pub fn orc_prepare(project_id: String, delivery_id: String, retry: bool) -> Resu
         if item.state == DeliveryState::Acknowledged || (item.state == DeliveryState::Uncertain && !retry) {
             return Err("Check the native conversation before retrying an uncertain delivery".into());
         }
-        let paths = item
-            .artifacts
-            .iter()
-            .map(|id| {
-                let artifact = state
-                    .artifacts
-                    .iter()
-                    .find(|artifact| artifact.id == *id)
-                    .ok_or("Staged attachment is missing")?;
-                Ok::<_, String>(files::checked_path(artifact)?.to_string_lossy().into_owned())
-            })
-            .collect::<Result<_, _>>()?;
+        let paths = if item.continuation_id.is_some() {
+            files::review_files(&project_id, item, &state.artifacts)?.1
+        } else {
+            item.artifacts
+                .iter()
+                .map(|id| {
+                    let artifact = state
+                        .artifacts
+                        .iter()
+                        .find(|artifact| artifact.id == *id)
+                        .ok_or("Staged attachment is missing")?;
+                    Ok::<_, String>(files::checked_path(artifact)?.to_string_lossy().into_owned())
+                })
+                .collect::<Result<_, _>>()?
+        };
         PREPARED
             .lock()
             .map_err(|_| "Delivery state lock failed")?

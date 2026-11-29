@@ -38,3 +38,9 @@ Use a unique message ID per project and a unique task ID per goal. Repeated mess
 | SUBMIT_REVIEW, ACCEPT_GOAL | `{revision, criteria:[{id,status,reason,evidence?}]}`. Exactly one row per criterion. Cite repository evidence from the current review package for each PASS. |
 
 Outcomes are `PENDING`, `PASS`, `FAIL`, `BLOCKED` and `HUMAN_REQUIRED`. Native Codex turns emit progress and terminal events directly through the App Server. Worker prose supplies evidence and never decides Product Goal acceptance.
+
+## Assisted project review
+
+The pending review card prepares a `codexorc-context/1` capsule and a response example populated with the project ID, goal ID, capsule ID and revision. Copy the finished JSON supplied by ChatGPT into that card. The import accepts a complete object or one enclosing JSON code fence.
+
+The object has `capsule_id`, `project_id`, `goal_id`, `revision`, and the complete `criteria` array from a normal review. An optional `file_requests` array contains objects with `task_id` and repository-relative `paths`. An optional `correction` object has `worker_id`, `prompt` and optional `evidence_paths`. The existing scope and effect rules apply to these requests. The bridge builds the legacy command envelopes locally and commits review and rework together. The same response can be imported again without dispatching another correction.

@@ -1,6 +1,7 @@
 {
   "productName": "CodexOrc",
   "mainBinaryName": "CodexOrc",
+  "version": "0.25.2",
   "identifier": "com.codexorc.desktop",
   "app": {
     "windows": [

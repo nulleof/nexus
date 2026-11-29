@@ -1,5 +1,28 @@
 // Spanish interface strings. Keys are the Russian source strings.
 export default {
+  'Я отправил подготовленные вложения в этот разговор': 'Envié los adjuntos preparados en esta conversación',
+  'Открыть проект ChatGPT': 'Abrir proyecto de ChatGPT',
+  'Привязать существующий проект ChatGPT': 'Vincular proyecto existente de ChatGPT',
+  'Ссылка на проект ChatGPT': 'Enlace del proyecto de ChatGPT',
+  'Я проверил проект и основной разговор в ChatGPT':
+    'Verifiqué el proyecto y la conversación principal en ChatGPT',
+  'Сохранить привязку проекта': 'Guardar vínculo del proyecto',
+  'Проверка в проекте ChatGPT': 'Revisión en el proyecto de ChatGPT',
+  'Продолжите в сохранённом разговоре проекта.': 'Continúa en la conversación guardada del proyecto.',
+  'Откройте или создайте отдельный разговор в привязанном проекте.':
+    'Abre o crea una conversación separada en el proyecto vinculado.',
+  'Скопировать запрос и открыть ChatGPT': 'Copiar solicitud y abrir ChatGPT',
+  'Открыть папку вложений': 'Abrir carpeta de adjuntos',
+  'Запрос скопирован': 'Solicitud copiada',
+  'Ссылка на разговор проверки': 'Enlace de la conversación de revisión',
+  'Этот разговор есть в привязанном проекте ChatGPT':
+    'Esta conversación aparece en el proyecto vinculado de ChatGPT',
+  'Готовый результат проверки из ChatGPT': 'Revisión completada de ChatGPT',
+  'Запомнить разговор проверки': 'Guardar conversación de revisión',
+  'Импортировать проверку и продолжить': 'Importar revisión y continuar',
+  'История разговоров проекта': 'Historial de conversaciones del proyecto',
+  'Extra High не подтверждён': 'Extra High sin verificar',
+  'Extra High проверен владельцем': 'Extra High verificado por el propietario',
   'Агенты Codex': 'Agentes de Codex',
   'Аккаунт Codex': 'Cuenta de Codex',
   'Владелец проверил Extra High в ChatGPT': 'Verifiqué Extra High en ChatGPT',

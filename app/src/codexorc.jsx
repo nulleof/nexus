@@ -5,6 +5,7 @@ import {X} from 'lucide-react';
 import {CustomSelect} from './custom-select.jsx';
 import {PermissionCard} from './permission-card.jsx';
 import {QuestionCard} from './chat-extras.jsx';
+import {ContinuationHistory, ProjectBinding, ProjectContinuation} from './codexorc-continuation.jsx';
 import {loc} from './i18n.js';
 import './codexorc.css';
 
@@ -61,6 +62,14 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
   const workerIds = new Set(state?.workers.map(w => w.id));
   const goal = state?.goals.at(-1);
   const decisions = goal?.reviews.at(-1)?.criteria || [];
+  const continuation =
+    goal?.state === 'REVIEW_PENDING' &&
+    state?.conversations?.find(
+      record => record.id === state.active_conversation && record.goal_id === goal.id && record.capsule
+    );
+  const reviewDelivery =
+    continuation && state.deliveries.find(item => item.continuation_id === continuation.id);
+  const outbox = state?.deliveries.filter(item => !item.continuation_id) || [];
 
   function call(command, args = {}) {
     return invoke(command, {projectId, ...args});
@@ -191,6 +200,14 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
           <section>
             <h3>{loc('Привязка ChatGPT')}</h3>
             {field('conversation', loc('Ссылка на существующий разговор'), 'url')}
+            <ProjectBinding
+              state={state}
+              primaryUrl={settings.conversation}
+              busy={busy}
+              call={call}
+              perform={perform}
+              onBound={conversation => setSettings(old => ({...old, conversation}))}
+            />
             <label className="orc-check">
               <input
                 type="checkbox"
@@ -483,8 +500,18 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
 
           <section>
             <h3>{loc('Очередь для ChatGPT')}</h3>
-            {!state.deliveries.length && <p>{loc('Нет сообщений для передачи')}</p>}
-            {state.deliveries
+            {reviewDelivery && (
+              <ProjectContinuation
+                key={continuation.id}
+                record={continuation}
+                delivery={reviewDelivery}
+                call={call}
+                perform={perform}
+                busy={busy}
+              />
+            )}
+            {!outbox.length && !reviewDelivery && <p>{loc('Нет сообщений для передачи')}</p>}
+            {outbox
               .slice()
               .reverse()
               .map(delivery => (
@@ -556,6 +583,7 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
 
           <section>
             <h3>{loc('Файлы и история')}</h3>
+            <ContinuationHistory records={state.conversations || []} />
             <ul className="orc-list">
               {state.artifacts
                 .slice()

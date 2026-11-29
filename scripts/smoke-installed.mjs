@@ -10,7 +10,7 @@ const [port, scratchFolder, mode] = process.argv.slice(2);
 assert.match(port ?? '', /^\d+$/);
 assert.ok(scratchFolder, 'Supply a new disposable directory.');
 const root = resolve(scratchFolder, 'Calculator work space');
-if (!['--restart', '--incoming'].includes(mode)) {
+if (!['--restart', '--incoming', '--project-restart'].includes(mode)) {
   mkdirSync(root, {recursive: false});
   copyFileSync(
     new URL('../fixtures/calculator/acceptance.test.mjs', import.meta.url),
@@ -117,6 +117,48 @@ const criteria = [
 ];
 const evidencePaths = ['calculator.mjs', 'README.md', 'test-output.txt', 'acceptance.test.mjs'];
 async function verify() {
+  if (mode === '--project-restart') {
+    const fixture = JSON.parse(readFileSync(join(scratchFolder, 'bridge-fixture-result.json'), 'utf8'));
+    const state = await invoke('orc_state', {projectId: fixture.projectId});
+    assert.equal(state.goals.at(-1).state, 'ACCEPTED');
+    assert.equal(state.native_project.key, 'g-p-codexorc-fixture');
+    assert.equal(state.workers[0].thread, fixture.thread);
+    assert.deepEqual(
+      state.conversations.map(record => record.id),
+      fixture.conversationIds
+    );
+    assert.equal(state.conversations[2].previous_id, state.conversations[1].id);
+    assert.deepEqual(
+      state.goals.at(-1).reviews.map(review => review.conversation_id),
+      fixture.conversationIds.slice(1)
+    );
+    assert.equal(state.deliveries.filter(row => row.continuation_id).length, 2);
+    await evaluate(
+      `localStorage.setItem('nexus-active-project',${JSON.stringify(fixture.projectId)}); setTimeout(() => location.reload(), 100); true`
+    );
+    await delay(1000);
+    await waitFor(
+      () =>
+        evaluate(
+          "[...document.querySelectorAll('.topright button')].some(button => button.textContent.trim() === 'ChatGPT')"
+        ),
+      Boolean,
+      'installed ChatGPT workspace button'
+    );
+    await evaluate(
+      "[...document.querySelectorAll('.topright button')].find(button => button.textContent.trim() === 'ChatGPT').click()"
+    );
+    await waitFor(
+      () =>
+        evaluate(
+          "document.querySelector('.orc-dialog[open]')?.textContent.includes('calculator-review-0002')"
+        ),
+      Boolean,
+      'visible CodexOrc project history'
+    );
+    console.log(JSON.stringify({projectChainRestored: true, reviewCount: 2, duplicateDeliveries: 0}));
+    return;
+  }
   if (mode === '--incoming') {
     const projects = await invoke('list_projects');
     const project = projects.find(item => item.workspace.endsWith(root));
@@ -325,6 +367,17 @@ async function verify() {
   const projectId = project.id;
   const call = (command, args = {}) => invoke(command, {projectId, ...args});
   const read = () => call('orc_state');
+  const projectMode = mode === '--project';
+  const reviewUrl = round => `https://chatgpt.com/g/g-p-codexorc-fixture/c/calculator-review-000${round}`;
+  function projectReview(snapshot, round, payload, conversationUrl = reviewUrl(round)) {
+    const record = snapshot.conversations.at(-1);
+    return call('orc_import_project_review', {
+      conversationUrl,
+      confirmed: true,
+      extraHigh: false,
+      input: JSON.stringify({capsule_id: record.id, project_id: projectId, goal_id: goalId, ...payload}),
+    });
+  }
   const receive = (type, payload, messageId, taskId = null) =>
     call('orc_receive', {
       conversationUrl,
@@ -351,6 +404,17 @@ async function verify() {
       max_iterations: 5,
     },
   });
+  if (projectMode) {
+    await call('orc_bind_project', {
+      projectUrl: 'https://chatgpt.com/g/g-p-codexorc-fixture/project',
+      primaryUrl: conversationUrl,
+      confirmed: true,
+    });
+    assert.deepEqual(await call('orc_continuation_capabilities'), {
+      strategy: 'ASSISTED_PROJECT',
+      autonomous: false,
+    });
+  }
   const model = await call('orc_account');
   console.log(JSON.stringify({installedAppCodexCatalog: model, effort: 'high'}));
   const chat = await invoke('create_project_chat', {
@@ -418,7 +482,7 @@ async function verify() {
           artifacts: inputArtifacts,
         }),
       });
-    } else {
+    } else if (type) {
       await receive(type, command, `command-${id}`, id);
     }
     const state = await waitFor(
@@ -464,6 +528,14 @@ async function verify() {
   const evidenceFor = (state, task, index) =>
     state.artifacts.find(a => a.filename === filenames[index] && a.task_id === task)?.id;
   const roundOne = first.goals.at(-1);
+  if (projectMode) {
+    const review = first.conversations.at(-1);
+    assert.equal(review.native_url, null);
+    assert.deepEqual(review.capsule.approved_contract, roundOne.contract);
+    assert.equal(review.capsule.implementation_revision, roundOne.review_revision);
+    assert.equal(new Set(prepared.paths.map(path => resolve(path, '..'))).size, 1);
+    await call('orc_open_review_files', {deliveryId: delivery.id});
+  }
   assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /multiply/);
   console.log(
     JSON.stringify({
@@ -475,26 +547,39 @@ async function verify() {
       nativeGoal: roundOne.tasks.at(-1).provider_goal_status,
     })
   );
-  await receive(
-    'SUBMIT_REVIEW',
-    {
-      revision: roundOne.review_revision,
-      criteria: criteria.map((row, index) => ({
-        id: row.id,
-        status: row.id === 'AC02' ? 'FAIL' : 'PASS',
-        reason: 'Fixture reviewer evaluated the saved evidence.',
-        evidence: [evidenceFor(first, 'round-1', index)],
-      })),
-    },
-    'fixture-review-1'
-  );
-  assert.equal((await read()).goals.at(-1).state, 'REWORK_REQUIRED');
-
-  const second = await runRound(
-    'REQUEST_REWORK',
-    'round-2',
-    'Correct multiplication to return a * b. Keep the independent test file unchanged. Run node --test acceptance.test.mjs and save real stdout and stderr to test-output.txt. Return a short result.'
-  );
+  const firstReview = {
+    revision: roundOne.review_revision,
+    criteria: criteria.map((row, index) => ({
+      id: row.id,
+      status: row.id === 'AC02' ? 'FAIL' : 'PASS',
+      reason: 'Fixture reviewer evaluated the saved evidence.',
+      evidence: [evidenceFor(first, 'round-1', index)],
+    })),
+  };
+  const correction =
+    'Correct multiplication to return a * b. Keep the independent test file unchanged. Run node --test acceptance.test.mjs and save real stdout and stderr to test-output.txt. Return a short result.';
+  let reworkId = 'round-2';
+  if (projectMode) {
+    firstReview.correction = {worker_id: chat.id, prompt: correction, evidence_paths: evidencePaths};
+    await assert.rejects(
+      () =>
+        projectReview(
+          first,
+          1,
+          firstReview,
+          'https://chatgpt.com/g/g-p-wrong-project/c/calculator-review-0001'
+        ),
+      /different ChatGPT project/
+    );
+    const resumed = await projectReview(first, 1, firstReview);
+    reworkId = resumed.goals.at(-1).tasks.at(-1).id;
+    await projectReview(first, 1, firstReview);
+    assert.equal((await read()).goals.at(-1).tasks.length, 2);
+  } else {
+    await receive('SUBMIT_REVIEW', firstReview, 'fixture-review-1');
+    assert.equal((await read()).goals.at(-1).state, 'REWORK_REQUIRED');
+  }
+  const second = await runRound(projectMode ? null : 'REQUEST_REWORK', reworkId, correction);
   assert.equal(second.workers[0].thread, thread);
   const secondCheck = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'acceptance.test.mjs'], {
     cwd: root,
@@ -504,20 +589,50 @@ async function verify() {
   assert.match(secondCheck.stdout, /ok 2 - AC02 multiplication/);
   const roundTwo = second.goals.at(-1);
   assert.notEqual(roundOne.review_revision, roundTwo.review_revision);
-  await receive(
-    'ACCEPT_GOAL',
-    {
-      revision: roundTwo.review_revision,
-      criteria: criteria.map((row, index) => ({
-        id: row.id,
-        status: 'PASS',
-        reason: 'Fixture reviewer evaluated the corrected evidence.',
-        evidence: [evidenceFor(second, 'round-2', index)],
-      })),
-    },
-    'fixture-review-2'
-  );
-  assert.equal((await read()).goals.at(-1).state, 'ACCEPTED');
+  const finalReview = {
+    revision: roundTwo.review_revision,
+    criteria: criteria.map((row, index) => ({
+      id: row.id,
+      status: 'PASS',
+      reason: 'Fixture reviewer evaluated the corrected evidence.',
+      evidence: [evidenceFor(second, reworkId, index)],
+    })),
+  };
+  if (projectMode) {
+    assert.deepEqual(roundTwo.contract, roundOne.contract);
+    assert.equal(second.conversations[2].previous_id, second.conversations[1].id);
+    assert.equal(
+      second.conversations[2].capsule.previous_review.criteria.find(row => row.id === 'AC02').status,
+      'FAIL'
+    );
+    await assert.rejects(
+      () => projectReview(second, 2, {...finalReview, revision: roundOne.review_revision}),
+      /implementation revision/
+    );
+    await projectReview(second, 2, finalReview);
+  } else {
+    await receive('ACCEPT_GOAL', finalReview, 'fixture-review-2');
+  }
+  const accepted = await read();
+  assert.equal(accepted.goals.at(-1).state, 'ACCEPTED');
+  if (projectMode) {
+    assert.deepEqual(
+      accepted.conversations.slice(1).map(record => record.native_url),
+      [reviewUrl(1), reviewUrl(2)]
+    );
+    assert.ok(accepted.conversations.slice(1).every(record => record.reasoning === 'UNVERIFIED'));
+    console.log(
+      JSON.stringify({
+        assistedProject: true,
+        sameNativeProjectKey: true,
+        collectedEvidence: prepared.paths.length,
+        exactContract: true,
+        differentReviewLinks: true,
+        reviewEffort: 'UNVERIFIED',
+        noDuplicateRework: true,
+      })
+    );
+  }
   assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /multiply/);
   execFileSync('git', ['-C', root, 'add', '--', 'calculator.mjs', 'README.md']);
   execFileSync('git', [
@@ -541,6 +656,7 @@ async function verify() {
         latestDelivery: second.deliveries.at(-1).id,
         firstDelivery: delivery.id,
         thread,
+        conversationIds: accepted.conversations.map(record => record.id),
       },
       null,
       2

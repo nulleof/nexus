@@ -295,3 +295,60 @@ pub fn checked_path(artifact: &Artifact) -> Result<PathBuf, String> {
     }
     Ok(path)
 }
+
+pub fn review_files(
+    project: &str,
+    delivery: &super::state::Delivery,
+    artifacts: &[Artifact],
+) -> Result<(PathBuf, Vec<String>), String> {
+    use super::protocol::valid_id;
+    if !valid_id(project) || !valid_id(&delivery.id) {
+        return Err("Invalid evidence collection identity".into());
+    }
+    let base = super::storage_dir().join(project);
+    let dir = base.join("review-files").join(&delivery.id);
+    if is_link(&fs::symlink_metadata(&base).map_err(|e| e.to_string())?) {
+        return Err("Review evidence cannot be staged in a linked project directory".into());
+    }
+    for path in [base.join("review-files"), dir.clone()] {
+        fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+        if is_link(&fs::symlink_metadata(&path).map_err(|e| e.to_string())?) {
+            return Err("Review evidence cannot be staged in a link or junction".into());
+        }
+    }
+    let canonical = fs::canonicalize(&dir).map_err(|e| e.to_string())?;
+    let mut paths = Vec::new();
+    for id in &delivery.artifacts {
+        let artifact = artifacts
+            .iter()
+            .find(|item| item.id == *id && item.project_id == project)
+            .ok_or("Review evidence is missing")?;
+        if !valid_id(id) || !safe_name(&artifact.filename) {
+            return Err("Invalid evidence filename".into());
+        }
+        let title: String = artifact.filename.chars().take(70).collect();
+        let output = canonical.join(format!("{id}--{title}"));
+        let bytes = file_bytes(&checked_path(artifact)?)?;
+        let matches = fs::symlink_metadata(&output)
+            .ok()
+            .filter(|metadata| metadata.is_file() && !is_link(metadata))
+            .is_some_and(|_| file_bytes(&output).is_ok_and(|bytes| sha(&bytes) == artifact.hash));
+        if !matches {
+            let temporary = canonical.join(format!("{}.tmp", crate::project_id()));
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary)
+                .map_err(|e| e.to_string())?;
+            use std::io::Write;
+            let result = file.write_all(&bytes).and_then(|_| file.sync_all());
+            drop(file);
+            if let Err(error) = result.and_then(|_| fs::rename(&temporary, &output)) {
+                let _ = fs::remove_file(&temporary);
+                return Err(error.to_string());
+            }
+        }
+        paths.push(output.to_string_lossy().into_owned());
+    }
+    Ok((dir, paths))
+}

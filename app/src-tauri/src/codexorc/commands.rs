@@ -92,6 +92,13 @@ pub fn apply(state: &mut Bridge, root: &Path, row: Envelope) -> Result<(), Strin
                 reviews: Vec::new(),
                 tasks: Vec::new(),
             });
+            if state.native_project.is_some() {
+                state.active_conversation = state
+                    .conversations
+                    .iter()
+                    .find(|row| row.previous_id.is_none())
+                    .map(|row| row.id.clone());
+            }
             "Goal proposed"
         }
         Command::AssignTask(ref spec) | Command::RequestRework(ref spec) => {
@@ -183,6 +190,7 @@ pub fn apply(state: &mut Bridge, root: &Path, row: Envelope) -> Result<(), Strin
             let goal = state.active_mut()?;
             goal.state = outcome;
             goal.reviews.push(ReviewRecord {
+                conversation_id: None,
                 at: unix_seconds(),
                 revision: review.revision.clone(),
                 criteria: review.criteria.clone(),

@@ -461,6 +461,9 @@ fn queue_review(state: &mut Bridge) -> Result<(), String> {
     goal.review_revision = Some(hash);
     goal.review_artifacts = artifacts.clone();
     goal.state = GoalState::ReviewPending;
+    if state.native_project.is_some() {
+        return super::continuation::queue(state, unix_seconds());
+    }
     state.delivery(text, artifacts)?;
     Ok(())
 }

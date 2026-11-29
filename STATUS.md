@@ -9,4 +9,14 @@
 - [x] Run 38 frontend test files and 124 Rust tests.
 - [x] Commit the implementation locally and record the acceptance gates.
 
-The autonomous native Chat loop is blocked. The remaining native Chat checks require an existing conversation and owner-mediated handoff. Unattended continuation requires a provider-supported native Chat event and delivery interface. See [BLOCKERS.md](BLOCKERS.md) and [ACCEPTANCE.md](ACCEPTANCE.md).
+## Project continuation
+
+- [x] Investigate project navigation, creation, branching and the plugin message extension.
+- [x] Add permanent project binding, user-confirmed membership, conversation history and deterministic review capsules.
+- [x] Prepare the prompt and evidence folder automatically, then validate and dispatch rework after review import.
+- [x] Run 38 frontend test files and 127 Rust tests.
+- [x] Build, install, launch and remove the 0.25.2 Windows x64 bundle.
+- [x] Exercise two live Codex rounds and restore the conversation chain after restarting the installed app. The project references and reviews were test fixtures.
+- [ ] Verify the complete loop in a real native ChatGPT Project with independent ChatGPT reviews.
+
+The autonomous native Chat loop remains blocked. Provider-supported project-scoped message delivery and completed-response receipt are still required. Assisted native testing needs an authenticated project and owner-mediated handoffs. See [BLOCKERS.md](BLOCKERS.md) and [ACCEPTANCE.md](ACCEPTANCE.md).

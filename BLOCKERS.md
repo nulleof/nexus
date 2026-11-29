@@ -1,19 +1,25 @@
-# External blockers
+# Native Chat continuation capability matrix
 
-## Native Chat transport
+Checked 2026-11-29 against current provider documentation and the installed Codex integration. An authenticated native Chat project was requested for live verification. The installed Codex App Server exposes Codex threads and notifications. The available local chat tools also target Codex, and no authorized native Chat Project transport was exposed in this environment.
 
-MCP Events is documented for Work and dots. Chat plugins can supply tools inside an active chat, but the reviewed interfaces do not document a client API that can resume a specific existing native Chat conversation after an external worker event, send a new message or attachment to it, observe its terminal response, or read its effective reasoning effort.
+| Operation | Native Chat product | Authorized external automation for this project |
+| --- | --- | --- |
+| Open a specific project | The user can open Projects in the sidebar. CodexOrc can open the original project URL supplied by the user. | User-controlled navigation. No project discovery or access verification API was established. |
+| Create a new chat within the project | Supported in the project UI, including shared projects where the account can add chats. | The plugin message extension can target a new chat on supported hosts. Its schema has no project selector or membership guarantee. |
+| Branch a project conversation | OpenAI documents manual branching and shows the branch alongside the source in the project. | No documented native Chat Project branching call was found. Codex App Server fork targets Codex threads. |
+| Prepare an initial message | CodexOrc constructs the capsule and prepares the message for copying. | On supported plugin hosts, `ui/message` with `target: "new", send: false` opens an editable draft. It cannot address a specified project. |
+| Attach initial evidence | The user can upload the files to the review conversation. CodexOrc stages them together. | Plugin messages support text, images, resource links and embedded resources on supported hosts. This does not establish an external scoped upload flow for a specified project. |
+| Submit the initial message | The user submits it in the project conversation. | Plugin UI supports immediate submit where the host advertises support. Targets are active or new. No project-scoped submit guarantee or unattended trigger was found. |
+| Select or verify Extra High | The native model picker exposes Extra High where account policy and model access allow it. | No effective reasoning control or authenticated per-turn verification interface for this use was found. Owner attestation is recorded separately from provider verification. |
+| Receive the completed response | The user copies the finished structured response. | No documented native Chat completion subscription or external result reader was found. MCP Events covers Work and dots. |
+| Receive generated artifacts | The user downloads supported files and imports them in CodexOrc. | Plugin file helpers apply to files exposed to the plugin. No documented feed for all generated files in the target native Chat conversation was found. |
+| Verify project membership | The user checks the conversation in the project. A project-qualified URL can also be checked for consistency. | A matching URL is not provider verification. The shared project compliance controls mentioned by OpenAI do not provide a suitable per-conversation membership API for this workflow. |
 
-| Capability | Status |
-| --- | --- |
-| Save and open an existing Chat conversation URL in the official surface | Requires human interaction |
-| Preserve native project context by opening the exact original conversation | Supported, account-level verification pending |
-| Invoke a connected Chat plugin tool during a human-initiated turn | Supported but unverified for this account |
-| Receive completed structured output and generated files by explicit import | Requires human interaction |
-| Deliver prepared messages and staged attachments to the same thread | Requires human interaction |
-| Verify Extra High in the native model picker | Requires human interaction |
-| Subscribe a native Chat conversation to worker completion and resume it | Unavailable in reviewed interfaces |
-| Detect the terminal state of a specific native Chat response in the background | Unavailable in reviewed interfaces |
-| Extract chats programmatically through unsupported browser or private interfaces | Blocked by provider restrictions |
+## Strategy disposition
 
-Sources checked on 2026-11-29. [MCP Events](https://developers.openai.com/plugins/build/mcp-events), [Plugins in ChatGPT](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt), [Custom MCP servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt), [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/), [Europe Terms](https://openai.com/policies/eu-terms-of-use/), [Codex App Server](https://developers.openai.com/codex/app-server/).
+- A, existing native conversation. Blocked for autonomy by external worker-event delivery and completed-response receipt.
+- B, branch inside the native project. Supported as a user action. Blocked for autonomy by the absence of a documented project-scoped branch API and completed-response receipt.
+- C, new native conversation inside the project. Supported as a user action. Plugin drafts and sends are narrower than the required workflow. Their contract cannot pin the destination project, verify Extra High or subscribe to completion.
+- D, assisted. Available for a bound project or an existing single conversation. The project and conversation links, original contract, package and handoff state are persisted locally. Automated extraction through unofficial browser or private interfaces is outside the authorized scope.
+
+[Projects in ChatGPT](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Plugin Extensions](https://developers.openai.com/plugins/build/extensions) · [Message extension schema](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#ui-message-extensions) · [MCP Events](https://developers.openai.com/plugins/build/mcp-events) · [Native Chat model controls](https://help.openai.com/en/articles/20001354-gpt-6-and-other-models-in-chatgpt) · [ChatGPT file uploads](https://help.openai.com/en/articles/8555545-uploading-images-and-files-in-chatgpt) · [Codex App Server](https://developers.openai.com/codex/app-server/)

@@ -1,3 +1,4 @@
+use super::continuation::{ConversationRecord, NativeProject};
 use super::protocol::{bounded, valid_id, Contract, Decision, Outcome, TaskSpec};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,12 @@ pub struct Bridge {
     pub project_id: String,
     pub conversation: Option<String>,
     pub extra_high_attested: bool,
+    #[serde(default)]
+    pub native_project: Option<NativeProject>,
+    #[serde(default)]
+    pub active_conversation: Option<String>,
+    #[serde(default)]
+    pub conversations: Vec<ConversationRecord>,
     pub account_id: String,
     pub run_minutes: u64,
     pub max_workers: usize,
@@ -32,6 +39,9 @@ impl Bridge {
             project_id,
             conversation: None,
             extra_high_attested: false,
+            native_project: None,
+            active_conversation: None,
+            conversations: Vec::new(),
             account_id: "default".into(),
             run_minutes: 60,
             max_workers: 1,
@@ -72,12 +82,23 @@ impl Bridge {
             .conversation
             .clone()
             .ok_or("Bind a native Chat conversation first")?;
+        self.enqueue_delivery(conversation, text, artifacts, None)
+    }
+
+    pub fn enqueue_delivery(
+        &mut self,
+        conversation: String,
+        text: String,
+        artifacts: Vec<String>,
+        continuation_id: Option<String>,
+    ) -> Result<(), String> {
         if self.deliveries.len() >= 512 {
             return Err("Project delivery history limit reached".into());
         }
         self.deliveries.push(Delivery {
             id: crate::project_id(),
             conversation,
+            continuation_id,
             text,
             artifacts,
             at: unix_seconds(),
@@ -141,6 +162,8 @@ pub struct Goal {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ReviewRecord {
+    #[serde(default)]
+    pub conversation_id: Option<String>,
     pub at: u64,
     pub revision: String,
     pub criteria: Vec<Decision>,
@@ -226,6 +249,8 @@ pub struct Artifact {
 pub struct Delivery {
     pub id: String,
     pub conversation: String,
+    #[serde(default)]
+    pub continuation_id: Option<String>,
     pub text: String,
     pub artifacts: Vec<String>,
     pub at: u64,
@@ -253,15 +278,7 @@ pub struct Event {
 
 pub fn conversation(url: &str) -> Result<String, String> {
     let fail = || "Use an existing conversation link from https://chatgpt.com".to_string();
-    let mut url = tauri::Url::parse(url.trim()).map_err(|_| fail())?;
-    if url.scheme() != "https"
-        || url.host_str() != Some("chatgpt.com")
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.port().is_some()
-    {
-        return Err(fail());
-    }
+    let mut url = super::continuation::chatgpt_url(url).ok_or_else(fail)?;
     let parts: Vec<_> = url.path().trim_end_matches('/').split('/').skip(1).collect();
     let conversation = match parts.as_slice() {
         ["c", id] => *id,
