@@ -4,9 +4,9 @@ A short list of the rules in force. The full history of decisions and earlier wo
 
 ## Project
 
-- This is **Nexus**, not Petya. Sources: `/Users/aleksandrfeer/Projects/nexus-core/app` (the old path `v0.20.2` is a link to `app`). Do not touch neighbouring projects.
+- This repository is a **Nexus** fork with a Codex-only Windows build. The application sources are in `app/`. Do not touch neighbouring projects.
 - Frontend: React/Vite (`app/src`): `main.jsx` is the App component, `chat-message-view.jsx` renders messages, everything else lives in its own component files. Backend: Tauri 2/Rust (`app/src-tauri/src`): `lib.rs` holds shared types, `run()` and command registration; commands are split into modules (`accounts`, `installer`, `adaptive`, `claude_usage`, `project_store`, `chat_send` and others). Register a new module in `lib.rs` as `mod x; use x::*;`, shared items are `pub(crate)`. Objective-C is macOS-only (`*.m`, under `cfg(target_os="macos")` in `build.rs`).
-- Repository: https://github.com/chromealex/nexus, branch `main`. No force push. Builds, caches, `node_modules` and secrets stay out of git (`.gitignore`).
+- Fork: https://github.com/nulleof/nexus. Upstream: https://github.com/chromealex/nexus. No force push. Builds, caches, `node_modules` and secrets stay out of git (`.gitignore`).
 - Put file backups in `nexus-core/.backups/<date>-<topic>/`, not next to the sources.
 
 ## Checks and builds
@@ -15,6 +15,7 @@ A short list of the rules in force. The full history of decisions and earlier wo
 - Rust: `cargo test --manifest-path app/src-tauri/Cargo.toml --lib`. The code also builds on Linux (CI), so keep platform code under `cfg`.
 - Building Rust needs `app/dist` first (`npm run build`).
 - macOS: `npm run build:mac` → `app/src-tauri/target/release/bundle/macos/NEXUS.app`. The signing identity is chosen automatically: `NEXUS_SIGNING_IDENTITY` → a “Developer ID Application” certificate from the keychain → “Apple Development” → “NEXUS Local Signing” (`npm run setup:signing`) → ad-hoc. With Developer ID: hardened runtime, `Entitlements.plist` (apple-events) and notarization through the notarytool profile “nexus-notary” (once: `bash scripts/setup-notary.sh`; the password lives only in the keychain), then staple and a Gatekeeper check. Run builds one at a time.
+- Windows: `pwsh -File ./scripts/build-windows.ps1` produces the x64 NSIS installer under `app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`.
 - After changing dependencies, run `npm install` on the Mac.
 - Formatting: `npm run format` (Prettier, `app/.prettierrc.json`) and `cargo fmt` (`app/src-tauri/rustfmt.toml`). Run `npm run format:check` before handing work over.
 - Tests that read sources (`chat-send`, `model-selection`, `persona-asset`) find fragments with `tests/helpers/source-slice.mjs`, ignoring whitespace. Write new tests of this kind the same way, not with an exact `indexOf`.

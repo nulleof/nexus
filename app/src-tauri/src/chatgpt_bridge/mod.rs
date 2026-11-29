@@ -119,7 +119,7 @@ pub fn lock_application() -> Result<File, std::io::Error> {
 }
 
 fn notify(app: &AppHandle, id: &str) {
-    let _ = app.emit("codexorc-updated", json!({"projectId":id}));
+    let _ = app.emit("chatgpt-bridge-updated", json!({"projectId":id}));
 }
 
 #[cfg(windows)]

@@ -1,4 +1,6 @@
-use super::protocol::{bounded, valid_id, Command, Decision, Envelope, Outcome, Paths, Review, TaskSpec};
+use super::protocol::{
+    bounded, valid_id, Command, Decision, Envelope, Outcome, Paths, Review, TaskSpec, PROTOCOL_V1,
+};
 use super::state::*;
 use super::{commands, files};
 use serde::{Deserialize, Serialize};
@@ -259,7 +261,7 @@ fn review_capsule(state: &Bridge, goal: &Goal, project: &NativeProject, id: &str
         .map(|row| json!({"id":row.id,"finding_excerpt":row.reason.chars().take(640).collect::<String>()}))
         .collect();
     json!({
-        "capsule_version":"codexorc-context/1","protocol_version":"codexorc/1","capsule_id":id,
+        "capsule_version":"nexus-chatgpt-context/1","protocol_version":PROTOCOL_V1,"capsule_id":id,
         "project_id":state.project_id,"native_project_key":project.key,"goal_id":goal.id,"iteration":goal.iteration,
         "approved_contract":goal.contract,"approved_at":goal.approved_at,"current_criteria":current,
         "previous_review":previous.map(|review| json!({"revision":review.revision,"criteria":decisions})),
@@ -504,7 +506,7 @@ pub fn import(
     let project_id = state.project_id.clone();
     let goal_id = report.goal_id;
     let envelope = |suffix: &str, task_id, command| Envelope {
-        protocol: "codexorc/1".into(),
+        protocol: PROTOCOL_V1.into(),
         message_id: format!("project-{digest}-{suffix}"),
         project_id: project_id.clone(),
         goal_id: Some(goal_id.clone()),

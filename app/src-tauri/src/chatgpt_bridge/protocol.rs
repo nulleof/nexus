@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+pub(super) const PROTOCOL_V1: &str = "nexus-chatgpt/1";
+const LEGACY_PROTOCOL_V1: &str = concat!("codex", "orc", "/1");
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Envelope {
     pub protocol: String,
@@ -194,7 +197,7 @@ pub fn parse(input: &str) -> Result<Vec<Envelope>, String> {
         return Err("A protocol batch must contain 1–16 commands".into());
     }
     for item in &batch {
-        if item.protocol != "codexorc/1"
+        if !matches!(item.protocol.as_str(), PROTOCOL_V1 | LEGACY_PROTOCOL_V1)
             || !ids.insert(&item.message_id)
             || [&item.message_id, &item.project_id, &item.correlation_id]
                 .into_iter()
@@ -215,7 +218,7 @@ pub fn parse(input: &str) -> Result<Vec<Envelope>, String> {
             let command = serde_json::from_value(serde_json::json!({"type":row.kind,"payload":row.payload}))
                 .map_err(|error| error.to_string())?;
             Ok(Envelope {
-                protocol: row.protocol,
+                protocol: PROTOCOL_V1.into(),
                 message_id: row.message_id,
                 project_id: row.project_id,
                 goal_id: row.goal_id,

@@ -26,7 +26,7 @@ import {
   arbiterCandidates,
 } from './agent-catalog.js';
 import {PermissionCard} from './permission-card.jsx';
-import {CodexOrc, codexOrcWindows} from './codexorc.jsx';
+import {ChatGptBridge, windowsCodexOnly} from './chatgpt-bridge.jsx';
 import {ProjectNavigation} from './project-navigation.jsx';
 import {useChatScroll} from './use-chat-scroll.js';
 import {ComposerParams, ParamRow, composerParamsSummary} from './composer-params.jsx';
@@ -626,7 +626,7 @@ function App() {
     setModelLoadError('');
     try {
       const rows = await invoke('list_chat_models');
-      setModelChoices(codexOrcWindows ? rows.filter(row => row.provider === 'codex') : rows);
+      setModelChoices(windowsCodexOnly ? rows.filter(row => row.provider === 'codex') : rows);
     } catch (e) {
       setModelLoadError(loc('Не удалось загрузить модели: ') + String(e));
     } finally {
@@ -1319,7 +1319,7 @@ function App() {
     if (queued) queuedSendRef.current = null;
     const quote = queued ? null : replyTo;
     if (modelSaving) return;
-    if (!codexOrcWindows && !continueMessageId) offerMcp(routingText(input, chatMessages), activeChat);
+    if (!windowsCodexOnly && !continueMessageId) offerMcp(routingText(input, chatMessages), activeChat);
     const resolved = routingAdvice(input, {
       ...routeOptions,
       selection: routeApproval.current?.text === input ? routeApproval.current.choice : modelChoice,
@@ -1330,7 +1330,7 @@ function App() {
     }
 
     const team =
-      continueMessageId || codexOrcWindows
+      continueMessageId || windowsCodexOnly
         ? null
         : teamPlan(
             (quote
@@ -1440,7 +1440,7 @@ function App() {
           : null;
       let finalChoice = (auto && !auto.error && auto.choice) || resolved.choice;
       const candidates =
-        !codexOrcWindows && auto && !auto.trivial ? arbiterCandidates(auto, routeOptions.quotaLeft) : [];
+        !windowsCodexOnly && auto && !auto.trivial ? arbiterCandidates(auto, routeOptions.quotaLeft) : [];
       if (candidates.length >= 2) {
         setChatTrace(loc('Подбираю модель: уточняю тип задачи и сравниваю {0} варианта', candidates.length));
         const verdict = await invoke('route_arbiter', {
@@ -2084,11 +2084,10 @@ function App() {
           </button>
         </div>
         <div className="brand">
-          <span className="mark">◇</span> {codexOrcWindows ? 'CodexOrc' : 'NEXUS'}{' '}
-          <span className="minor">/ DESKTOP</span>
+          <span className="mark">◇</span> NEXUS <span className="minor">/ DESKTOP</span>
         </div>
         <div className="topright">
-          {codexOrcWindows && <button onClick={() => setOrcOpen(true)}>ChatGPT</button>}
+          {windowsCodexOnly && <button onClick={() => setOrcOpen(true)}>ChatGPT</button>}
           <span className="status">● LOCAL SYSTEM</span>
           {activeChat && !panelShown && (
             <button
@@ -3106,9 +3105,9 @@ function App() {
         onClose={() => setOpen(false)}
         onReopen={() => setOpen(true)}
         initialProvider={connectionTarget}
-        agents={codexOrcWindows ? agents.filter(agent => agent.id === 'codex') : agents}
-        accounts={codexOrcWindows ? accounts.filter(account => account.provider === 'codex') : accounts}
-        codexOnly={codexOrcWindows}
+        agents={windowsCodexOnly ? agents.filter(agent => agent.id === 'codex') : agents}
+        accounts={windowsCodexOnly ? accounts.filter(account => account.provider === 'codex') : accounts}
+        codexOnly={windowsCodexOnly}
         jobs={jobs}
         logs={logs}
         checks={accountChecks}
@@ -3128,7 +3127,7 @@ function App() {
         onProviderRows={setProviderRows}
       />
       {orcOpen && (
-        <CodexOrc
+        <ChatGptBridge
           key={activeProject}
           project={projects.find(project => project.id === activeProject)}
           chats={chats}

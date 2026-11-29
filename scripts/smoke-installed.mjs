@@ -23,7 +23,7 @@ if (!['--restart', '--incoming', '--project-restart'].includes(mode) && !mode?.s
     '-C',
     root,
     '-c',
-    'user.name=CodexOrc fixture',
+    'user.name=Nexus fixture',
     '-c',
     'user.email=fixture@invalid.example',
     'commit',
@@ -95,7 +95,7 @@ async function waitFor(read, accept, label) {
 const invoke = (command, args = {}) =>
   evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)},${JSON.stringify(args)})`);
 
-const conversationUrl = 'https://chatgpt.com/g/g-p-codexorc-fixture/c/calculator-fixture-0001';
+const conversationUrl = 'https://chatgpt.com/g/g-p-nexus-fixture/c/calculator-fixture-0001';
 const goalId = 'calculator-v1';
 const correlation = 'calculator-approval-1';
 const criteria = [
@@ -280,7 +280,7 @@ async function verify() {
     const fixture = JSON.parse(readFileSync(join(scratchFolder, 'bridge-fixture-result.json'), 'utf8'));
     const state = await invoke('orc_state', {projectId: fixture.projectId});
     assert.equal(state.goals.at(-1).state, 'ACCEPTED');
-    assert.equal(state.native_project.key, 'g-p-codexorc-fixture');
+    assert.equal(state.native_project.key, 'g-p-nexus-fixture');
     assert.equal(state.workers[0].thread, fixture.thread);
     assert.deepEqual(
       state.conversations.map(record => record.id),
@@ -313,7 +313,7 @@ async function verify() {
           "document.querySelector('.orc-dialog[open]')?.textContent.includes('calculator-review-0002')"
         ),
       Boolean,
-      'visible CodexOrc project history'
+      'visible Nexus project history'
     );
     console.log(JSON.stringify({projectChainRestored: true, reviewCount: 2, duplicateDeliveries: 0}));
     return;
@@ -332,7 +332,7 @@ async function verify() {
       projectId,
       conversationUrl,
       input: JSON.stringify({
-        protocol: 'codexorc/1',
+        protocol: 'nexus-chatgpt/1',
         message_id: 'read-imported-file',
         project_id: projectId,
         goal_id: goalId,
@@ -399,7 +399,7 @@ async function verify() {
           projectId: fixture.projectId,
           conversationUrl,
           input: JSON.stringify({
-            protocol: 'codexorc/1',
+            protocol: 'nexus-chatgpt/1',
             message_id: 'junction-validation',
             project_id: fixture.projectId,
             sender: 'orchestrator',
@@ -437,7 +437,7 @@ async function verify() {
     });
     const controlGoal = 'runtime-controls';
     const envelope = (type, payload, messageId, taskId = null) => ({
-      protocol: 'codexorc/1',
+      protocol: 'nexus-chatgpt/1',
       message_id: messageId,
       project_id: fixture.projectId,
       goal_id: controlGoal,
@@ -528,7 +528,7 @@ async function verify() {
   const read = () => call('orc_state');
   const harnessRunsTests = mode === '--project-host-tests';
   const projectMode = mode === '--project' || harnessRunsTests;
-  const reviewUrl = round => `https://chatgpt.com/g/g-p-codexorc-fixture/c/calculator-review-000${round}`;
+  const reviewUrl = round => `https://chatgpt.com/g/g-p-nexus-fixture/c/calculator-review-000${round}`;
   function projectReview(snapshot, round, payload, conversationUrl = reviewUrl(round)) {
     const record = snapshot.conversations.at(-1);
     return call('orc_import_project_review', {
@@ -542,7 +542,7 @@ async function verify() {
     call('orc_receive', {
       conversationUrl,
       input: JSON.stringify({
-        protocol: 'codexorc/1',
+        protocol: 'nexus-chatgpt/1',
         project_id: projectId,
         goal_id: goalId,
         task_id: taskId,
@@ -566,7 +566,7 @@ async function verify() {
   });
   if (projectMode) {
     await call('orc_bind_project', {
-      projectUrl: 'https://chatgpt.com/g/g-p-codexorc-fixture/project',
+      projectUrl: 'https://chatgpt.com/g/g-p-nexus-fixture/project',
       primaryUrl: conversationUrl,
       confirmed: true,
     });
@@ -629,7 +629,7 @@ async function verify() {
       await call('orc_receive', {
         conversationUrl,
         input: JSON.stringify({
-          protocol: 'codexorc/1',
+          protocol: 'nexus-chatgpt/1',
           project_id: projectId,
           goal_id: goalId,
           task_id: id,
@@ -816,7 +816,7 @@ async function verify() {
     '-C',
     root,
     '-c',
-    'user.name=CodexOrc fixture',
+    'user.name=Nexus fixture',
     '-c',
     'user.email=fixture@invalid.example',
     'commit',

@@ -42,4 +42,4 @@ for ($i = 0; $i -lt 40; $i++) {
     }
     Start-Sleep -Milliseconds 250
 }
-throw 'The isolated CodexOrc file picker did not expose its file and Open controls.'
+throw 'The isolated Nexus file picker did not expose its file and Open controls.'

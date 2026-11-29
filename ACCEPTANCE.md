@@ -1,6 +1,6 @@
 # Acceptance
 
-CodexOrc is **PARTIALLY DELIVERED**. Full acceptance requires independent native Chat review and unattended continuation. See [BLOCKERS.md](BLOCKERS.md).
+The Windows ChatGPT coordination workflow is **PARTIALLY DELIVERED**. Full acceptance requires independent native Chat review and unattended continuation. See [BLOCKERS.md](BLOCKERS.md).
 
 | Gate | Status | Evidence |
 | --- | --- | --- |
@@ -61,9 +61,9 @@ The executable fixture uses `--project` followed by `--project-restart` in [scri
 
 ## Manual operations per assisted project review
 
-The normal first-attempt walkthrough has 12 required operations for a review with evidence. In CodexOrc, copy the request and open the project, open the attachment folder, paste the conversation link, confirm membership, paste the completed response and import it. In ChatGPT, open a separate chat or branch, paste the request, attach the staged files together, submit, copy the conversation link and copy the completed response.
+The normal first-attempt walkthrough has 12 required operations for a review with evidence. In Nexus, copy the request and open the project, open the attachment folder, paste the conversation link, confirm membership, paste the completed response and import it. In ChatGPT, open a separate chat or branch, paste the request, attach the staged files together, submit, copy the conversation link and copy the completed response.
 
-Selecting Extra High in ChatGPT and attesting it in CodexOrc add two operations. Attesting that the prepared attachments were sent adds one. The full walkthrough therefore has 15 operations. This is a workflow count. Native account clicks have not been measured in a live ChatGPT project. One-time binding, optional early conversation recording, evidence follow-ups and recovery are additional.
+Selecting Extra High in ChatGPT and attesting it in Nexus add two operations. Attesting that the prepared attachments were sent adds one. The full walkthrough therefore has 15 operations. This is a workflow count. Native account clicks have not been measured in a live ChatGPT project. One-time binding, optional early conversation recording, evidence follow-ups and recovery are additional.
 
 ## Windows Codex provider acceptance for 0.25.3
 

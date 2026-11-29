@@ -1,18 +1,18 @@
-# CodexOrc — Product and Technical Specification
+# Nexus for Windows — Product and Technical Specification
 
 **Version:** 1.1<br>
-**Product:** CodexOrc  
-**Platform:** Windows 11 x64  
-**Upstream:** https://github.com/chromealex/nexus  
-**Target repository:** `C:\WORK\REPO\CodexOrc`  
-**License:** MIT, as confirmed by the product owner  
+**Product:** Nexus for Windows<br>
+**Platform:** Windows 11 x64<br>
+**Upstream:** https://github.com/chromealex/nexus<br>
+**Fork repository:** https://github.com/nulleof/nexus<br>
+**License:** MIT, as confirmed by the product owner<br>
 **Delivery strategy:** Single autonomous implementation run
 
 ---
 
 # 1. Product vision
 
-CodexOrc is a local-first desktop application that connects ChatGPT and Codex into a continuous product development workflow.
+The Nexus fork adds a local-first Windows build for connecting ChatGPT and Codex into a continuous product development workflow. Codex is the Windows build’s only execution provider.
 
 The human acts as Product Owner.
 
@@ -20,7 +20,7 @@ ChatGPT acts as Product Director, Orchestrator, and independent Acceptance Revie
 
 Codex acts as one or more implementation and verification workers.
 
-CodexOrc provides deterministic communication, file exchange, execution monitoring, task routing, persistence, and recovery.
+Nexus provides deterministic communication, file exchange, execution monitoring, task routing, persistence, and recovery.
 
 The primary product outcome is eliminating manual coordination between ChatGPT and Codex.
 
@@ -31,7 +31,7 @@ The human should be able to discuss a product, agree on acceptance criteria, aut
 1. Use Nexus as the implementation foundation.
 2. Minimize modifications to existing Nexus code.
 3. Deliver a native Windows desktop application.
-4. Support only ChatGPT and Codex in the user-facing product.
+4. Use Codex as the only execution provider in the Windows build and ChatGPT for project coordination.
 5. Use the actual native ChatGPT Chat product, not ChatGPT Work.
 6. Support binding an existing native ChatGPT Project and its primary discussion conversation. Keep the existing single-conversation strategy available.
 7. ChatGPT reasoning effort: Extra High.
@@ -55,7 +55,7 @@ Do not silently replace any mandatory provider, product surface, model, or reaso
 
 ## 3.1 Initial setup
 
-The user launches CodexOrc and creates a project.
+The user launches Nexus and creates a project.
 
 The user selects:
 
@@ -67,7 +67,7 @@ The user selects:
 - Authorized filesystem scope.
 - Execution limits.
 
-CodexOrc validates the configuration and reports actual integration capabilities.
+Nexus validates the configuration and reports actual integration capabilities.
 
 Authentication must use official provider mechanisms.
 
@@ -91,11 +91,11 @@ The user authorizes implementation using an explicit instruction such as:
 
 ChatGPT produces a structured Product Goal.
 
-CodexOrc persists that goal and routes tasks to the appropriate Codex workers.
+Nexus persists that goal and routes tasks to the appropriate Codex workers.
 
 Codex implements the requested changes, runs verification, and produces artifacts.
 
-CodexOrc delivers results to ChatGPT.
+Nexus delivers results to ChatGPT.
 
 ChatGPT independently evaluates each acceptance criterion.
 
@@ -150,7 +150,7 @@ Prefer a single desktop process with existing Nexus backend modules and managed 
 
 Do not introduce microservices, external databases, or hosted infrastructure unless technically necessary and explicitly approved.
 
-CodexOrc must not perform product reasoning.
+Nexus must not perform product reasoning.
 
 All infrastructure decisions must be deterministic.
 
@@ -219,7 +219,7 @@ Adapt existing platform-specific components:
 - Application lifecycle.
 - Packaging.
 
-Use Windows Credential Manager or another appropriate supported operating-system credential store where credentials must be managed by CodexOrc.
+Use Windows Credential Manager or another appropriate supported operating-system credential store where credentials must be managed by Nexus.
 
 Use the existing official Codex credential mechanism rather than duplicating it unnecessarily.
 
@@ -345,7 +345,7 @@ If only manual verification is available, display that distinction.
 
 ## 8.1 Project continuation
 
-The permanent project-first binding records the native project reference and how the owner verified its identity. An existing single-conversation binding remains supported. A project's active review may continue in another native conversation inside the same project. CodexOrc rejects a conversation link that names another project and records user confirmation when provider membership cannot be checked. An approved contract, review history and Codex threads survive a conversation change.
+The permanent project-first binding records the native project reference and how the owner verified its identity. An existing single-conversation binding remains supported. A project's active review may continue in another native conversation inside the same project. Nexus rejects a conversation link that names another project and records user confirmation when provider membership cannot be checked. An approved contract, review history and Codex threads survive a conversation change.
 
 Select the first available strategy that satisfies project scope and full transport requirements. The order is existing native conversation, in-project branch, new in-project conversation, then assisted handoff. A project-first assisted handoff opens the confirmed project or its recorded review conversation, prepares the message and a single evidence folder, and imports the completed response after user confirmation.
 
@@ -539,7 +539,7 @@ Example:
 
 ```json
 {
-  "protocol": "codexorc/1",
+  "protocol": "nexus-chatgpt/1",
   "message_id": "msg-001",
   "project_id": "tinyriot",
   "goal_id": "m2.5",
@@ -582,7 +582,7 @@ Shell execution remains the responsibility of Codex under its normal sandbox and
 
 File exchange is a core product capability, not an optional extension.
 
-Both ChatGPT and Codex must be able to request and send files through CodexOrc.
+Both ChatGPT and Codex must be able to request and send files through Nexus.
 
 ## 13.1 Local repository to ChatGPT
 
@@ -592,7 +592,7 @@ ChatGPT requests:
 
 `req:GDD.md`
 
-CodexOrc:
+Nexus:
 
 1. Resolves the path against the active project's authorized roots.
 2. Validates access.
@@ -622,7 +622,7 @@ ChatGPT may generate:
 - Markdown reports.
 - Other supported artifacts.
 
-CodexOrc must receive these through the supported transport or explicit user-mediated import.
+Nexus must receive these through the supported transport or explicit user-mediated import.
 
 Preserve the original artifact where possible.
 
@@ -654,7 +654,7 @@ Codex can return:
 - Video evidence where supported.
 - Build packages.
 
-CodexOrc collects referenced artifacts and prepares them for delivery to ChatGPT.
+Nexus collects referenced artifacts and prepares them for delivery to ChatGPT.
 
 Do not upload the entire repository by default.
 
@@ -846,13 +846,13 @@ Implement a deterministic event-driven state machine.
 
 Normal lifecycle:
 
-DISCUSSION  
-APPROVED  
-PLANNING  
-QUEUED  
-IMPLEMENTING  
-EVIDENCE_READY  
-REVIEW_PENDING  
+DISCUSSION<br>
+APPROVED<br>
+PLANNING<br>
+QUEUED<br>
+IMPLEMENTING<br>
+EVIDENCE_READY<br>
+REVIEW_PENDING<br>
 REVIEWING
 
 Possible review outcomes:
@@ -1078,7 +1078,7 @@ MetaFactory
 - ChatGPT Orchestrator
 - Implementation Worker
 
-CodexOrc
+Nexus
 - ChatGPT Orchestrator
 - Implementation Worker
 
@@ -1328,7 +1328,7 @@ ChatGPT creates the Product Goal.
 
 ChatGPT provides a generated specification artifact.
 
-CodexOrc transfers the specification to the worker's local workspace.
+Nexus transfers the specification to the worker's local workspace.
 
 Codex implements the task.
 
@@ -1336,20 +1336,20 @@ A controlled integration fixture ensures AC02 or its verification fails in the f
 
 Do not falsify test output.
 
-CodexOrc collects:
+Nexus collects:
 
 - Source changes.
 - README.
 - Test results.
 - Implementation report.
 
-CodexOrc delivers evidence to ChatGPT.
+Nexus delivers evidence to ChatGPT.
 
 ChatGPT independently identifies the failed criterion.
 
 ChatGPT creates a corrective task.
 
-CodexOrc dispatches the task to the existing Codex worker.
+Nexus dispatches the task to the existing Codex worker.
 
 ## Round 2
 
@@ -1357,13 +1357,13 @@ Codex corrects the failure.
 
 Codex executes verification again.
 
-CodexOrc collects and delivers updated evidence.
+Nexus collects and delivers updated evidence.
 
 ChatGPT independently evaluates the new revision.
 
 All automatic acceptance criteria pass.
 
-CodexOrc performs final verification.
+Nexus performs final verification.
 
 Accepted changes are committed locally.
 
@@ -1494,7 +1494,7 @@ Do not mark the product fully accepted if native Chat integration, automatic con
 
 Deliver:
 
-- Complete CodexOrc source repository.
+- Complete Nexus source repository.
 - Windows installer.
 - Development launch script.
 - Production build script.
@@ -1503,7 +1503,7 @@ Deliver:
 - End-to-end test fixtures.
 - Runtime agent instruction templates.
 - README.md.
-- CODEXORC_SPEC.md.
+- WINDOWS_SPEC.md.
 - ARCHITECTURE.md.
 - PROTOCOL.md.
 - ACCEPTANCE.md.
@@ -1575,7 +1575,7 @@ Do not implement:
 
 # 33. Definition of done
 
-CodexOrc is complete only when the user can install it on Windows, bind a real native ChatGPT Project or use the supported single-conversation strategy, configure Codex workers, approve a goal once, and observe the implementation-review-rework cycle reach verified acceptance without manually coordinating messages or files.
+Nexus is complete only when the user can install it on Windows, bind a real native ChatGPT Project or use the supported single-conversation strategy, configure Codex workers, approve a goal once, and observe the implementation-review-rework cycle reach verified acceptance without manually coordinating messages or files.
 
 An installer alone is not completion.
 

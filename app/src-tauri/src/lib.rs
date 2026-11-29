@@ -25,8 +25,8 @@ mod chat_send;
 mod chat_stream;
 mod chat_variants;
 mod chat_worktree;
+mod chatgpt_bridge;
 mod claude_usage;
-mod codexorc;
 mod custom_acp;
 mod custom_agents;
 mod file_preview;
@@ -128,10 +128,23 @@ pub(crate) fn default_codex_home() -> PathBuf {
 }
 pub(crate) fn app_data() -> PathBuf {
     #[cfg(windows)]
-    return std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join("AppData/Local"))
-        .join("CodexOrc");
+    {
+        static DATA_DIR: std::sync::LazyLock<PathBuf> = std::sync::LazyLock::new(|| {
+            let root = std::env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| home().join("AppData/Local"));
+            // NSIS creates the NEXUS folder before the first launch.
+            let current = root.join("NEXUS").join("data");
+            let legacy = root.join(windows_desktop::LEGACY_DATA_FOLDER);
+            // Existing worktrees, CLI installs and artifacts can store absolute paths.
+            if !current.exists() && legacy.join("orchestration").is_dir() {
+                legacy
+            } else {
+                current
+            }
+        });
+        return DATA_DIR.clone();
+    }
     #[cfg(not(windows))]
     return home().join("Library/Application Support/NEXUS");
 }
@@ -294,18 +307,20 @@ pub fn run() {
     if let Some(path) = cli_search_path(std::env::var_os("PATH")) {
         std::env::set_var("PATH", path);
     }
+    #[cfg(windows)]
+    windows_desktop::reuse_legacy_webview();
     tauri::Builder::default()
         .setup(|app| {
             #[cfg(windows)]
             {
                 use tauri::Manager;
-                app.manage(codexorc::lock_application()?);
+                app.manage(chatgpt_bridge::lock_application()?);
                 windows_desktop::setup(app)?;
             }
             project_store::recover_interrupted_answers();
             window_state::restore(app.handle());
             #[cfg(windows)]
-            codexorc::resume_queued(app.handle());
+            chatgpt_bridge::resume_queued(app.handle());
             #[cfg(not(windows))]
             {
                 remote_channels::start_bridge(app.handle());
@@ -339,27 +354,27 @@ pub fn run() {
             auth_cancels: Arc::new(Mutex::new(HashMap::new())),
         })
         .invoke_handler(tauri::generate_handler![
-            codexorc::orc_state,
-            codexorc::orc_pending,
-            codexorc::orc_bind,
-            codexorc::orc_bind_project,
-            codexorc::orc_continuation_capabilities,
-            codexorc::orc_open_project,
-            codexorc::orc_open_review_files,
-            codexorc::orc_confirm_continuation,
-            codexorc::orc_import_project_review,
-            codexorc::orc_account,
-            codexorc::orc_worker,
-            codexorc::orc_receive,
-            codexorc::orc_control,
-            codexorc::orc_interrupt,
-            codexorc::orc_retry_task,
-            codexorc::orc_open_chat,
-            codexorc::orc_import_file,
-            codexorc::orc_prepare,
-            codexorc::orc_ack,
-            codexorc::orc_reveal,
-            codexorc::worker::orc_reconcile,
+            chatgpt_bridge::orc_state,
+            chatgpt_bridge::orc_pending,
+            chatgpt_bridge::orc_bind,
+            chatgpt_bridge::orc_bind_project,
+            chatgpt_bridge::orc_continuation_capabilities,
+            chatgpt_bridge::orc_open_project,
+            chatgpt_bridge::orc_open_review_files,
+            chatgpt_bridge::orc_confirm_continuation,
+            chatgpt_bridge::orc_import_project_review,
+            chatgpt_bridge::orc_account,
+            chatgpt_bridge::orc_worker,
+            chatgpt_bridge::orc_receive,
+            chatgpt_bridge::orc_control,
+            chatgpt_bridge::orc_interrupt,
+            chatgpt_bridge::orc_retry_task,
+            chatgpt_bridge::orc_open_chat,
+            chatgpt_bridge::orc_import_file,
+            chatgpt_bridge::orc_prepare,
+            chatgpt_bridge::orc_ack,
+            chatgpt_bridge::orc_reveal,
+            chatgpt_bridge::worker::orc_reconcile,
             browser_tools::browser_tools_status,
             system_open::open_system_target,
             path_picker::pick_path,
@@ -562,7 +577,7 @@ mod cli_path_tests {
     #[test]
     fn keeps_system_dirs_and_existing_path_without_duplicates() {
         let system = system_cli_dirs();
-        let custom = std::env::temp_dir().join("codexorc-test-bin");
+        let custom = std::env::temp_dir().join("nexus-test-bin");
         let input = std::env::join_paths([&system[0], &custom]).unwrap();
         let p = cli_search_path(Some(input)).unwrap();
         let v: Vec<_> = std::env::split_paths(&p).collect();

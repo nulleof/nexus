@@ -1,6 +1,6 @@
 # Architecture
 
-The pinned Nexus baseline provides the Tauri 2 shell, React project tree and chat UI, local project storage, worktrees, native account profiles, permission cards, and the Codex App Server stream decoder. CodexOrc adds an assisted ChatGPT workspace and a Rust bridge in `app/src-tauri/src/codexorc`.
+The pinned Nexus baseline provides the Tauri 2 shell, React project tree and chat UI, local project storage, worktrees, native account profiles, permission cards, and the Codex App Server stream decoder. The fork’s Codex-only Windows build adds an assisted ChatGPT workspace and a Rust bridge in `app/src-tauri/src/chatgpt_bridge`.
 
 The bridge uses the Nexus project ID as its isolation key. A project root and linked Git worktrees provide worker working directories. The bridge validates each rooted file request, rejects links and sensitive path components, and stages immutable content-addressed files in LocalAppData. The same process owns project state, registered worker runs, and delivery acknowledgments.
 
@@ -10,6 +10,6 @@ Codex account discovery, model catalog, thread start/resume, turn status, usage,
 
 The Windows runtime validates candidate Codex binaries through App Server before selecting one. npm discovery uses the selected Node installation's launcher and asks npm for its global prefix. New CLI installation uses a private per-user prefix and verifies the resulting executable before reporting success. An account can reference the current official Codex configuration directory by path.
 
-The bridge saves project snapshots atomically under `%LOCALAPPDATA%\CodexOrc\orchestration`. Known Codex turns can be reconciled from persisted App Server history after interruption. An uncertain Chat delivery requires a human check before a resend. The Windows shell can hide in the tray. Quit ends local execution and preserves pending state for recovery.
+The bridge saves project snapshots atomically under `orchestration` in the Nexus data folder, which defaults to `%LOCALAPPDATA%\NEXUS\data` on Windows. Known Codex turns can be reconciled from persisted App Server history after interruption. An uncertain Chat delivery requires a human check before a resend. The Windows shell can hide in the tray. Quit ends local execution and preserves pending state for recovery.
 
 Assisted transfers open the confirmed native Chat project or the recorded conversation in the official ChatGPT surface. Project continuations reserve one durable handoff for a goal, iteration and revision. The bridge prepares its capsule and evidence from the existing local state. After the owner imports the response, one transaction links the review to its conversation, checks the original contract and queues any authorized correction. There is no additional model in the protocol parser, scheduler, or status monitor. See [BLOCKERS.md](BLOCKERS.md) for the native Chat capability boundary.

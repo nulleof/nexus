@@ -46,7 +46,7 @@ pub(crate) async fn run_scoped(
     chat: &str,
     images: &[String],
     control: &super::chat_runs::Control,
-    scoped: Option<&super::codexorc::WorkerTurn>,
+    scoped: Option<&super::chatgpt_bridge::WorkerTurn>,
 ) -> Result<(String, String), String> {
     if control.stopped() {
         return Err(super::chat_runs::STOPPED.into());
@@ -86,7 +86,7 @@ pub(crate) async fn run_scoped(
         let mut diagnostics = String::new();
         let mut completed = false;
         if provider == "codex" {
-            write(&mut stdin,json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"codexorc","version":"0.25.1"},"capabilities":{"experimentalApi":scoped.is_some()}}})).await?;
+            write(&mut stdin,json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"nexus","version":"0.25.1"},"capabilities":{"experimentalApi":scoped.is_some()}}})).await?;
         }
         if provider == "claude" {
             write(

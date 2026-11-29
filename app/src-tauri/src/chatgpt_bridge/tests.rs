@@ -237,7 +237,7 @@ fn import_review(state: &mut Bridge, url: &str, input: &str) {
 
 fn message(kind: &str, payload: Value, id: &str) -> Value {
     json!({
-        "protocol":"codexorc/1","message_id":id,"project_id":"calculator",
+        "protocol":"nexus-chatgpt/1","message_id":id,"project_id":"calculator",
         "goal_id":"calculator-v1","sender":"orchestrator","recipient":"bridge",
         "correlation_id":"acceptance-v1","type":kind,"payload":payload
     })
@@ -278,6 +278,10 @@ fn proposed() -> Bridge {
 fn strict_complete_protocol_only() {
     let valid = message("QUERY_STATUS", json!({}), "message");
     assert!(protocol::parse(&valid.to_string()).is_ok());
+    let mut legacy = valid.clone();
+    legacy["protocol"] = json!(concat!("codex", "orc", "/1"));
+    let imported = protocol::parse(&legacy.to_string()).unwrap();
+    assert_eq!(imported[0].protocol, "nexus-chatgpt/1");
     let mut invalid = valid.clone();
     invalid["unknown"] = json!(true);
     assert!(protocol::parse(&invalid.to_string()).is_err());
@@ -285,7 +289,7 @@ fn strict_complete_protocol_only() {
     invalid["payload"] = json!({"unknown":true});
     assert!(protocol::parse(&invalid.to_string()).is_err());
     invalid = valid.clone();
-    invalid["protocol"] = json!("codexorc/2");
+    invalid["protocol"] = json!("nexus-chatgpt/2");
     assert!(protocol::parse(&invalid.to_string()).is_err());
     assert!(protocol::parse(&json!([valid, valid]).to_string()).is_err());
     assert!(protocol::parse(&format!("Discussion: `{valid}`")).is_err());

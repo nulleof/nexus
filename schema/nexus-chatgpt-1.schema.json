@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "CodexOrc assisted ChatGPT command v1",
+  "title": "Nexus ChatGPT bridge command v1",
   "$defs": {
     "id": {
       "type": "string",
@@ -12,7 +12,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "protocol": {"const":"codexorc/1"},
+        "protocol": {"const":"nexus-chatgpt/1"},
         "message_id": {"$ref":"#/$defs/id"},
         "project_id": {"$ref":"#/$defs/id"},
         "goal_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},

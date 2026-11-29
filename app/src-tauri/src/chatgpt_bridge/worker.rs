@@ -245,7 +245,10 @@ pub fn schedule(app: &AppHandle, project: &str) {
         tauri::async_runtime::spawn(async move {
             let result = run(&app, &work).await;
             if let Err(error) = finish(&work, result) {
-                let _ = app.emit("codexorc-error", json!({"projectId":work.project,"error":error}));
+                let _ = app.emit(
+                    "chatgpt-bridge-error",
+                    json!({"projectId":work.project,"error":error}),
+                );
             }
             if let Ok(mut live) = LIVE.lock() {
                 live.remove(&work.task.run_id);
@@ -294,7 +297,7 @@ async fn run(app: &AppHandle, work: &Work) -> Result<String, String> {
         work.worker.id.clone(),
         "user".into(),
         work.prompt.clone(),
-        Some(format!("CodexOrc task {}", work.task.id)),
+        Some(format!("Nexus task {}", work.task.id)),
     )?;
     let execution = crate::chat_stream::run_scoped(
         cmd,
@@ -322,7 +325,7 @@ async fn run(app: &AppHandle, work: &Work) -> Result<String, String> {
             work.worker.id.clone(),
             "assistant".into(),
             text,
-            Some("CodexOrc Product Goal".into()),
+            Some("Nexus Product Goal".into()),
             result.is_err(),
         );
     }
@@ -570,7 +573,7 @@ async fn read_turn(config: &str, thread: &str, turn: &str) -> Result<Value, Stri
     let _job = crate::process_group::WindowsJob::attach(&child).ok();
     let mut input = child.stdin.take().ok_or("Missing Codex stdin")?;
     let mut lines = BufReader::new(child.stdout.take().ok_or("Missing Codex stdout")?).lines();
-    let init = json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"codexorc","version":"0.25.1"},"capabilities":{"experimentalApi":true}}});
+    let init = json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"nexus","version":"0.25.1"},"capabilities":{"experimentalApi":true}}});
     let op = async {
         input
             .write_all(format!("{init}\n").as_bytes())

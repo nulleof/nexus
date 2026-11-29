@@ -5,9 +5,9 @@ import {X} from 'lucide-react';
 import {CustomSelect} from './custom-select.jsx';
 import {PermissionCard} from './permission-card.jsx';
 import {QuestionCard} from './chat-extras.jsx';
-import {ContinuationHistory, ProjectBinding, ProjectContinuation} from './codexorc-continuation.jsx';
+import {ContinuationHistory, ProjectBinding, ProjectContinuation} from './chatgpt-continuation.jsx';
 import {loc} from './i18n.js';
-import './codexorc.css';
+import './chatgpt-bridge.css';
 
 const initialSettings = {
   conversation: '',
@@ -37,9 +37,9 @@ const statuses = {
   ERROR: loc('Ошибка'),
 };
 
-export const codexOrcWindows = /Windows/i.test(globalThis.navigator?.userAgent || '');
+export const windowsCodexOnly = /Windows/i.test(globalThis.navigator?.userAgent || '');
 
-export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats}) {
+export function ChatGptBridge({project, chats, accounts, onClose, onWorker, onChats}) {
   const dialog = useRef(null);
   const [state, setState] = useState(null);
   const [settings, setSettings] = useState(initialSettings);
@@ -107,8 +107,11 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
       });
     }
     const listeners = [
-      listen('codexorc-updated', ({payload}) => payload.projectId === projectId && refresh()),
-      listen('codexorc-error', ({payload}) => payload.projectId === projectId && setError(payload.error)),
+      listen('chatgpt-bridge-updated', ({payload}) => payload.projectId === projectId && refresh()),
+      listen(
+        'chatgpt-bridge-error',
+        ({payload}) => payload.projectId === projectId && setError(payload.error)
+      ),
       listenMap('chat-text', setStreams, payload => payload.text),
       listenMap('chat-progress', setProgress, payload => payload.stage),
       listenMap('chat-permission', setPermissions, payload => payload),
@@ -180,7 +183,7 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
     <dialog ref={dialog} role="dialog" className="orc-dialog" onCancel={onClose} aria-labelledby="orc-title">
       <div className="orc-heading">
         <div>
-          <h2 id="orc-title">CodexOrc</h2>
+          <h2 id="orc-title">ChatGPT</h2>
           <p>
             {project?.name} · {loc('Ручная передача через ChatGPT')}
           </p>
@@ -329,7 +332,7 @@ export function CodexOrc({project, chats, accounts, onClose, onWorker, onChats})
               rows={7}
               spellCheck={false}
               value={input}
-              placeholder="codexorc/1 JSON"
+              placeholder="nexus-chatgpt/1 JSON"
               aria-label={loc('Завершённая команда ChatGPT')}
               onChange={e => setInput(e.target.value)}
             />

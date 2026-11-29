@@ -41,7 +41,7 @@ lines.on('line', line => {
 
 try {
   const hello = await request('initialize', {
-    clientInfo: {name: 'codexorc_probe', title: 'CodexOrc probe', version: '0.1.0'},
+    clientInfo: {name: 'nexus_probe', title: 'Nexus probe', version: '0.1.0'},
     capabilities: {experimentalApi: true},
   });
   server.stdin.write('{"method":"initialized"}\n');

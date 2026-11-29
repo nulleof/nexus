@@ -2,6 +2,24 @@ use std::ffi::{c_void, OsStr};
 use std::os::windows::ffi::OsStrExt;
 use tauri::{Manager, Runtime};
 
+pub(crate) const LEGACY_DATA_FOLDER: &str = concat!("Codex", "Orc");
+
+pub(crate) fn reuse_legacy_webview() {
+    const WEBVIEW_PROFILE: &str = "WEBVIEW2_USER_DATA_FOLDER";
+    let data_dir = crate::app_data();
+    let Some(root) = data_dir
+        .parent()
+        .filter(|_| data_dir.ends_with(LEGACY_DATA_FOLDER))
+    else {
+        return;
+    };
+    let legacy_webview = root.join(concat!("com.codex", "orc.desktop"));
+    if legacy_webview.is_dir() && std::env::var_os(WEBVIEW_PROFILE).is_none() {
+        // Set this before Tauri starts WebView2 so local drafts and preferences survive.
+        std::env::set_var(WEBVIEW_PROFILE, legacy_webview);
+    }
+}
+
 pub fn open(target: &OsStr) -> Result<(), String> {
     #[link(name = "shell32")]
     unsafe extern "system" {
@@ -39,12 +57,10 @@ pub fn setup<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let show = MenuItem::with_id(app, "show", "Open CodexOrc", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit CodexOrc", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Open NEXUS", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit NEXUS", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
-    let mut tray = TrayIconBuilder::with_id("codexorc")
-        .menu(&menu)
-        .tooltip("CodexOrc");
+    let mut tray = TrayIconBuilder::with_id("nexus").menu(&menu).tooltip("NEXUS");
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
@@ -81,24 +97,24 @@ pub async fn pick(kind: &str, title: &str) -> Result<Option<String>, String> {
     let script = r#"
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Windows.Forms
-if ($env:CODEXORC_PICK_KIND -eq 'folder') {
+if ($env:NEXUS_PICK_KIND -eq 'folder') {
     $dialog = [Windows.Forms.FolderBrowserDialog]::new()
-    $dialog.Description = $env:CODEXORC_PICK_TITLE
+    $dialog.Description = $env:NEXUS_PICK_TITLE
 } else {
     $dialog = [Windows.Forms.OpenFileDialog]::new()
-    $dialog.Title = $env:CODEXORC_PICK_TITLE
-    if ($env:CODEXORC_PICK_KIND -eq 'executable') { $dialog.Filter = 'Executables (*.exe)|*.exe' }
+    $dialog.Title = $env:NEXUS_PICK_TITLE
+    if ($env:NEXUS_PICK_KIND -eq 'executable') { $dialog.Filter = 'Executables (*.exe)|*.exe' }
 }
 try {
     if ($dialog.ShowDialog() -eq 'OK') {
-        if ($env:CODEXORC_PICK_KIND -eq 'folder') { $dialog.SelectedPath } else { $dialog.FileName }
+        if ($env:NEXUS_PICK_KIND -eq 'folder') { $dialog.SelectedPath } else { $dialog.FileName }
     }
 } finally { $dialog.Dispose() }
 "#;
     let output = crate::new_command("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script])
-        .env("CODEXORC_PICK_KIND", kind)
-        .env("CODEXORC_PICK_TITLE", title)
+        .env("NEXUS_PICK_KIND", kind)
+        .env("NEXUS_PICK_TITLE", title)
         .output()
         .await
         .map_err(|e| e.to_string())?;
