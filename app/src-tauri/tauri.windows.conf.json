@@ -1,0 +1,24 @@
+{
+  "productName": "CodexOrc",
+  "mainBinaryName": "CodexOrc",
+  "identifier": "com.codexorc.desktop",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "dragDropEnabled": false,
+        "title": "CodexOrc",
+        "width": 1260,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 620,
+        "backgroundColor": "#212121"
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "licenseFile": "../../LICENSE",
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}

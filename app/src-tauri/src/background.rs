@@ -28,7 +28,7 @@ pub struct View {
 }
 
 fn path() -> std::path::PathBuf {
-    super::home().join("Library/Application Support/NEXUS/background.json")
+    crate::app_data().join("background.json")
 }
 pub fn load() -> Settings {
     std::fs::read(path())

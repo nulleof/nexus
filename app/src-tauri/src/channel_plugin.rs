@@ -379,7 +379,11 @@ mod tests {
         assert!(validate(&c).is_err());
         c.plugin_command = "/definitely/missing".into();
         assert!(validate(&c).is_err());
-        c.plugin_command = "/bin/sh".into();
+        c.plugin_command = if cfg!(windows) {
+            std::env::current_exe().unwrap().to_string_lossy().into_owned()
+        } else {
+            "/bin/sh".into()
+        };
         assert!(validate(&c).is_ok());
         c.plugin_args = vec!["a\nb".into()];
         assert!(validate(&c).is_err());

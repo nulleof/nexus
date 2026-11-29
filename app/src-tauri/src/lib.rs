@@ -26,6 +26,7 @@ mod chat_stream;
 mod chat_variants;
 mod chat_worktree;
 mod claude_usage;
+mod codexorc;
 mod custom_acp;
 mod custom_agents;
 mod file_preview;
@@ -54,6 +55,8 @@ mod system_open;
 mod terminal;
 mod verification;
 mod window_state;
+#[cfg(windows)]
+mod windows_desktop;
 use accounts::*;
 use adaptive::*;
 use chat_send::*;
@@ -110,11 +113,19 @@ struct State {
 }
 
 fn home() -> PathBuf {
-    // Windows has no HOME; the profile folder plays the same role (data under …\Library\Application Support\NEXUS).
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+}
+pub(crate) fn app_data() -> PathBuf {
+    #[cfg(windows)]
+    return std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("AppData/Local"))
+        .join("CodexOrc");
+    #[cfg(not(windows))]
+    return home().join("Library/Application Support/NEXUS");
 }
 /// tokio Command that never opens a console window on Windows (the app has no console of its own).
 pub(crate) fn new_command<S: AsRef<std::ffi::OsStr>>(program: S) -> tokio::process::Command {
@@ -141,7 +152,7 @@ pub(crate) fn exe_names(name: &str) -> Vec<String> {
     }
 }
 fn app_bin() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/bin")
+    crate::app_data().join("bin")
 }
 fn node_bin() -> Option<PathBuf> {
     let mut candidates = Vec::new();
@@ -196,7 +207,26 @@ fn find_bin(name: &str) -> Option<PathBuf> {
     }
     #[cfg(windows)]
     if let Some(appdata) = std::env::var_os("APPDATA") {
-        dirs.push(PathBuf::from(appdata).join("npm"));
+        let npm = PathBuf::from(appdata).join("npm");
+        dirs.push(npm.clone());
+        if name == "codex" {
+            for vendor in ["codex-win32-x64", "codex"] {
+                dirs.push(npm.join(format!("node_modules/@openai/{vendor}/vendor/x86_64-pc-windows-msvc/codex")));
+                dirs.push(npm.join(format!("node_modules/@openai/codex/node_modules/@openai/{vendor}/vendor/x86_64-pc-windows-msvc/codex")));
+            }
+        }
+    }
+    #[cfg(windows)]
+    if name == "git" {
+        if let Some(program_files) = std::env::var_os("ProgramFiles") {
+            dirs.push(PathBuf::from(program_files).join("Git/cmd"));
+        }
+    }
+    #[cfg(windows)]
+    if name == "codex" {
+        if let Some(native) = dirs.iter().map(|dir| dir.join("codex.exe")).find(|path| path.is_file()) {
+            return Some(native);
+        }
     }
     dirs.into_iter()
         .flat_map(|p| exe_names(name).into_iter().map(move |n| p.join(n)))
@@ -251,12 +281,24 @@ fn cli_search_path(current: Option<std::ffi::OsString>) -> Option<std::ffi::OsSt
             }
         }
     }
-    for d in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(PathBuf::from) {
+    for d in system_cli_dirs() {
         if !out.contains(&d) {
             out.push(d)
         }
     }
     std::env::join_paths(out).ok()
+}
+fn system_cli_dirs() -> Vec<PathBuf> {
+    #[cfg(windows)]
+    {
+        let root = std::env::var_os("SystemRoot").map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        vec![root.join("System32"), root]
+    }
+    #[cfg(not(windows))]
+    {
+        ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(PathBuf::from).to_vec()
+    }
 }
 pub fn run() {
     if let Some(path) = cli_search_path(std::env::var_os("PATH")) {
@@ -264,10 +306,21 @@ pub fn run() {
     }
     tauri::Builder::default()
         .setup(|app| {
+            #[cfg(windows)]
+            {
+                use tauri::Manager;
+                app.manage(codexorc::lock_application()?);
+                windows_desktop::setup(app)?;
+            }
             project_store::recover_interrupted_answers();
             window_state::restore(app.handle());
-            remote_channels::start_bridge(app.handle());
-            automations::start(app.handle());
+            #[cfg(windows)]
+            codexorc::resume_queued(app.handle());
+            #[cfg(not(windows))]
+            {
+                remote_channels::start_bridge(app.handle());
+                automations::start(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -280,6 +333,13 @@ pub fn run() {
             ) {
                 window_state::save(window);
             }
+            #[cfg(windows)]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .manage(State {
             install_lock: Arc::new(Mutex::new(())),
@@ -289,6 +349,21 @@ pub fn run() {
             auth_cancels: Arc::new(Mutex::new(HashMap::new())),
         })
         .invoke_handler(tauri::generate_handler![
+            codexorc::orc_state,
+            codexorc::orc_pending,
+            codexorc::orc_bind,
+            codexorc::orc_account,
+            codexorc::orc_worker,
+            codexorc::orc_receive,
+            codexorc::orc_control,
+            codexorc::orc_interrupt,
+            codexorc::orc_retry_task,
+            codexorc::orc_open_chat,
+            codexorc::orc_import_file,
+            codexorc::orc_prepare,
+            codexorc::orc_ack,
+            codexorc::orc_reveal,
+            codexorc::worker::orc_reconcile,
             browser_tools::browser_tools_status,
             system_open::open_system_target,
             path_picker::pick_path,
@@ -489,11 +564,14 @@ mod cli_path_tests {
     use super::*;
     #[test]
     fn keeps_system_dirs_and_existing_path_without_duplicates() {
-        let p = cli_search_path(Some(std::ffi::OsString::from("/usr/bin:/custom/bin"))).unwrap();
+        let system = system_cli_dirs();
+        let custom = std::env::temp_dir().join("codexorc-test-bin");
+        let input = std::env::join_paths([&system[0], &custom]).unwrap();
+        let p = cli_search_path(Some(input)).unwrap();
         let v: Vec<_> = std::env::split_paths(&p).collect();
-        assert!(v.contains(&PathBuf::from("/custom/bin")));
-        assert_eq!(v.iter().filter(|d| **d == PathBuf::from("/usr/bin")).count(), 1);
-        assert!(v.contains(&PathBuf::from("/bin")));
+        assert!(v.contains(&custom));
+        assert_eq!(v.iter().filter(|d| **d == system[0]).count(), 1);
+        assert!(v.contains(&system[1]));
     }
 }
 #[cfg(test)]

@@ -54,6 +54,7 @@ pub(crate) fn integrations() -> Vec<Integration> {
 pub(crate) fn agents() -> Vec<Agent> {
     let mut items: Vec<Agent> = AGENTS
         .iter()
+        .filter(|(id, _, _, _)| !cfg!(windows) || *id == "codex")
         .map(|(id, name, bin, pkg)| {
             let detected = if bin.is_empty() { None } else { find_bin(bin) };
             // Check NEXUS-managed installation directly even if the GUI process inherited an old PATH.
@@ -280,7 +281,7 @@ pub(crate) async fn install_agent_inner(
     if major < 22 {
         return Err(format!("Node.js 22+ required; detected {}", v.trim()));
     }
-    let prefix = home().join("Library/Application Support/NEXUS");
+    let prefix = crate::app_data();
     std::fs::create_dir_all(prefix.join("bin")).map_err(|e| e.to_string())?;
     emit(
         app,

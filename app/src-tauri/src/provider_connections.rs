@@ -16,7 +16,7 @@ pub struct Connection {
     pub ready: bool,
 }
 fn path() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/provider-connections.json")
+    crate::app_data().join("provider-connections.json")
 }
 pub fn load() -> Result<Vec<Connection>, String> {
     if !path().exists() {

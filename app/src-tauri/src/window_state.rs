@@ -8,7 +8,7 @@ struct Geometry {
     height: u32,
 }
 fn path() -> std::path::PathBuf {
-    super::home().join("Library/Application Support/NEXUS/window.json")
+    crate::app_data().join("window.json")
 }
 pub fn restore(app: &tauri::AppHandle) {
     let Some(window) = app.get_webview_window("main") else {

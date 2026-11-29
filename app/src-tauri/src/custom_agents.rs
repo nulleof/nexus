@@ -25,7 +25,7 @@ pub struct CustomAgent {
 static CONNECT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub(super) fn path() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/custom-agents.json")
+    crate::app_data().join("custom-agents.json")
 }
 pub fn load() -> Result<Vec<CustomAgent>, String> {
     if !path().exists() {
@@ -105,8 +105,7 @@ pub fn command(agent: &CustomAgent, cwd: &str) -> Command {
     ] {
         cmd.env_remove(key);
     }
-    let profile = home()
-        .join("Library/Application Support/NEXUS/custom-profiles")
+    let profile = crate::app_data().join("custom-profiles")
         .join(&agent.id);
     let _ = std::fs::create_dir_all(&profile);
     let bin = std::path::Path::new(&agent.path)
@@ -219,7 +218,7 @@ async fn connect_inner(manifest: Manifest, workspace: &str) -> Result<CustomAgen
         .map_err(|e| e.to_string())?
         .hash(&mut hasher);
     let id = format!("custom-{:x}", hasher.finish());
-    let prefix = home().join("Library/Application Support/NEXUS/custom").join(&id);
+    let prefix = crate::app_data().join("custom").join(&id);
     let bin = if let Some(package) = &manifest.npm_package {
         let node = node_bin().ok_or("Для установки нужен Node.js 22+")?;
         let npm = node.join("../lib/node_modules/npm/bin/npm-cli.js");
@@ -255,8 +254,7 @@ async fn connect_inner(manifest: Manifest, workspace: &str) -> Result<CustomAgen
         return Err("Исполняемый файл агента не найден".into());
     }
     if bin.file_name().and_then(|s| s.to_str()) == Some("qwen") {
-        let profile = home()
-            .join("Library/Application Support/NEXUS/custom-profiles")
+        let profile = crate::app_data().join("custom-profiles")
             .join(&id);
         std::fs::create_dir_all(&profile).map_err(|e| e.to_string())?;
         let settings = profile.join("settings.json");

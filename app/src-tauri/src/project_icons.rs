@@ -10,10 +10,10 @@ const MAX_ICON: u64 = 2_000_000;
 static ICONS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn icons_dir() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/project-icons")
+    crate::app_data().join("project-icons")
 }
 fn settings_path() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/project-icons.json")
+    crate::app_data().join("project-icons.json")
 }
 fn load_settings() -> HashMap<String, Value> {
     std::fs::read(settings_path())

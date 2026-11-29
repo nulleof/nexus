@@ -77,7 +77,13 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 }
 /// Runs git and accepts the listed exit codes (`diff --no-index` exits with 1 when files differ).
 fn git_ok(dir: &Path, args: &[&str], ok: &[i32]) -> Result<String, String> {
-    let out = std::process::Command::new("git")
+    let mut command = std::process::Command::new(crate::find_bin("git").unwrap_or_else(|| "git".into()));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let out = command
         .arg("-C")
         .arg(dir)
         .args(["-c", "core.quotepath=off"])

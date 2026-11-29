@@ -109,8 +109,7 @@ pub(crate) struct RoutingCandidate {
     pub(crate) quota_rank: i32,
 }
 pub(crate) fn quota_block_path(id: &str) -> PathBuf {
-    home()
-        .join("Library/Application Support/NEXUS/route-blocks")
+    crate::app_data().join("route-blocks")
         .join(format!("{id}.json"))
 }
 pub(crate) fn clear_expired_block(id: &str) -> bool {
@@ -141,7 +140,7 @@ pub(crate) fn clear_expired_block(id: &str) -> bool {
     true
 }
 pub(crate) fn record_limit_block(id: &str) {
-    let dir = home().join("Library/Application Support/NEXUS/route-blocks");
+    let dir = crate::app_data().join("route-blocks");
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }

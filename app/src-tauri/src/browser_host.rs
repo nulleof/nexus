@@ -27,8 +27,7 @@ fn safe(chat: &str) -> String {
         .collect()
 }
 fn chat_dir(chat: &str) -> PathBuf {
-    home()
-        .join("Library/Application Support/NEXUS/browsers")
+    crate::app_data().join("browsers")
         .join(safe(chat))
 }
 

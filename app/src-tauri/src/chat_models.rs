@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 use std::sync::{LazyLock, Mutex};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::Command,
 };
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,10 +56,11 @@ fn parse_models(data: &Value) -> Vec<Choice> {
         })
         .collect()
 }
-async fn codex_models(config: &str) -> Result<Vec<Choice>, String> {
+async fn codex_models(config: &str, required: bool) -> Result<Vec<Choice>, String> {
     let exe = super::find_bin("codex").ok_or("Codex не установлен")?;
     let mut child = crate::new_command(exe)
         .arg("app-server")
+        .args(["--listen", "stdio://"])
         .env("CODEX_HOME", config)
         .kill_on_drop(true)
         .stdin(std::process::Stdio::piped())
@@ -80,20 +80,40 @@ async fn codex_models(config: &str) -> Result<Vec<Choice>, String> {
                 return Err(error.to_string());
             }
             if v["id"] == 1 {
+                let next = if required {
+                    json!({"id":3,"method":"account/read","params":{"refreshToken":false}})
+                } else {
+                    json!({"id":2,"method":"model/list","params":{"limit":100,"includeHidden":false}})
+                };
                 input
                     .write_all(
                         format!(
                             "{}\n{}\n",
                             json!({"method":"initialized"}),
-                            json!({"id":2,"method":"model/list","params":{"limit":100,"includeHidden":false}})
+                            next
                         )
                         .as_bytes(),
                     )
                     .await
                     .map_err(|e| e.to_string())?;
             }
+            if v["id"] == 3 {
+                if !matches!(v.pointer("/result/account/type").and_then(Value::as_str), Some("chatgpt" | "chatgptManaged")) {
+                    return Err("Sign in using the official Codex ChatGPT sign-in first".into());
+                }
+                input.write_all(format!("{}\n", json!({"id":2,"method":"model/list","params":{"limit":100,"includeHidden":false}})).as_bytes())
+                    .await.map_err(|e| e.to_string())?;
+            }
             if v["id"] == 2 {
-                for row in parse_models(&v["result"]["data"]) {
+                let mut data = v["result"]["data"].clone();
+                if required {
+                    data.as_array_mut().ok_or("Invalid model catalog")?.retain(|model| {
+                        let name = model["displayName"].as_str().unwrap_or_default().replace([' ', '-'], "").to_ascii_lowercase();
+                        name == "gpt6.2sol" && model["supportedReasoningEfforts"].as_array().is_some_and(|efforts|
+                            efforts.iter().any(|effort| effort["reasoningEffort"] == "high"))
+                    });
+                }
+                for row in parse_models(&data) {
                     if !all.iter().any(|r: &Choice| r.id == row.id) {
                         all.push(row)
                     }
@@ -116,6 +136,14 @@ async fn codex_models(config: &str) -> Result<Vec<Choice>, String> {
     let _ = child.kill().await;
     let _ = child.wait().await;
     result
+}
+
+pub(crate) async fn required_codex(config: &str) -> Result<String, String> {
+    let models = codex_models(config, true).await?;
+    match models.as_slice() {
+        [model] => Ok(model.model.clone()),
+        _ => Err("The signed-in Codex catalog must offer exactly one GPT-6.2 Sol model with High effort".into()),
+    }
 }
 /// Claude Code docs (code.claude.com/docs/en/model-config), alias table for the Anthropic API.
 pub(crate) const CLAUDE_ALIAS_DATE: &str = "2026-11-14";
@@ -231,7 +259,7 @@ pub async fn list_chat_models() -> Result<Vec<Choice>, String> {
         });
     }
     for candidate in candidates.iter().filter(|c| c.account.provider == "codex") {
-        match codex_models(&candidate.account.config_dir).await {
+        match codex_models(&candidate.account.config_dir, false).await {
             Ok(rows) => {
                 for row in rows {
                     if !result.iter().any(|r| r.id == row.id) {

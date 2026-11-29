@@ -43,8 +43,7 @@ fn roots(chat_id: &str) -> Result<(PathBuf, Vec<PathBuf>), String> {
         .take(80)
         .collect();
     list.push(
-        home()
-            .join("Library/Application Support/NEXUS/browser-output")
+        crate::app_data().join("browser-output")
             .join(safe),
     );
     let list = list.into_iter().filter_map(|p| p.canonicalize().ok()).collect();
@@ -250,6 +249,14 @@ pub async fn reveal_project_file(chat_id: String, path: String, open: bool) -> R
     if open && !opens_in_app(&real) {
         return Err("Этот тип файла можно только показать в Finder".into());
     }
+    #[cfg(windows)]
+    return crate::windows_desktop::open(if open {
+        real.as_os_str()
+    } else {
+        real.parent().ok_or("File has no parent directory")?.as_os_str()
+    });
+    #[cfg(not(windows))]
+    {
     let mut cmd = crate::new_command("open");
     if !open {
         cmd.arg("-R");
@@ -259,6 +266,7 @@ pub async fn reveal_project_file(chat_id: String, path: String, open: bool) -> R
         Ok(())
     } else {
         Err("Не удалось открыть файл".into())
+    }
     }
 }
 

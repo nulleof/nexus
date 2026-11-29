@@ -38,7 +38,7 @@ struct Store {
     install: String,
 }
 fn data() -> PathBuf {
-    home().join("Library/Application Support/NEXUS")
+    crate::app_data()
 }
 fn path() -> PathBuf {
     data().join("route-feedback.json")

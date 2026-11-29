@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CodexOrc assisted ChatGPT command v1",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.-]+$"
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {"const":"codexorc/1"},
+        "message_id": {"$ref":"#/$defs/id"},
+        "project_id": {"$ref":"#/$defs/id"},
+        "goal_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "task_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "sender": {"const":"orchestrator"},
+        "recipient": {"const":"bridge"},
+        "correlation_id": {"$ref":"#/$defs/id"},
+        "artifacts": {"type":"array","items":{"$ref":"#/$defs/id"},"maxItems":16},
+        "type": {"type":"string"},
+        "payload": {"type":"object"}
+      },
+      "required": ["protocol","message_id","project_id","sender","recipient","correlation_id","type","payload"],
+      "oneOf": [
+        {
+          "properties": {
+            "type": {"enum":["CREATE_GOAL"]},
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "objective": {"type":"string","minLength":1,"maxLength":4000},
+                "scope": {"type":"string","minLength":1,"maxLength":8000},
+                "constraints": {"type":"string","minLength":0,"maxLength":8000},
+                "criteria": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {"$ref":"#/$defs/id"},
+                      "description": {"type":"string","minLength":1,"maxLength":1000},
+                      "method": {"type":"string","minLength":1,"maxLength":1000},
+                      "evidence": {"type":"string","minLength":1,"maxLength":1000}
+                    },
+                    "required": ["id","description","method","evidence"]
+                  },
+                  "maxItems": 32,
+                  "minItems": 1
+                }
+              },
+              "required": ["objective","scope","criteria"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {"enum":["ASSIGN_TASK","REQUEST_REWORK"]},
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "worker_id": {"$ref":"#/$defs/id"},
+                "prompt": {"type":"string","minLength":1,"maxLength":16000},
+                "depends_on": {"type":"array","items":{"$ref":"#/$defs/id"},"maxItems":16},
+                "evidence_paths": {
+                  "type": "array",
+                  "items": {"type":"string","minLength":1,"maxLength":512},
+                  "maxItems": 16
+                }
+              },
+              "required": ["worker_id","prompt"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {"enum":["SUBMIT_REVIEW","ACCEPT_GOAL"]},
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "revision": {"type":"string","minLength":1,"maxLength":128},
+                "criteria": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {"$ref":"#/$defs/id"},
+                      "status": {"enum":["PENDING","PASS","FAIL","BLOCKED","HUMAN_REQUIRED"]},
+                      "reason": {"type":"string","minLength":1,"maxLength":4000},
+                      "evidence": {"type":"array","items":{"$ref":"#/$defs/id"},"maxItems":16}
+                    },
+                    "required": ["id","status","reason"]
+                  },
+                  "maxItems": 32
+                }
+              },
+              "required": ["revision","criteria"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {"enum":["REQUEST_FILE","REQUEST_DIRECTORY","LIST_FILES"]},
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "paths": {
+                  "type": "array",
+                  "items": {"type":"string","minLength":1,"maxLength":512},
+                  "maxItems": 16,
+                  "minItems": 1
+                }
+              },
+              "required": ["paths"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {"enum":["REQUEST_ARTIFACT","SEND_FILE","SAVE_ARTIFACT"]},
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"id":{"$ref":"#/$defs/id"}},
+              "required": ["id"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {"enum":["REQUEST_DIFF","QUERY_STATUS","WAIT_FOR_AGENT"]},
+            "payload": {"type":"object","additionalProperties":false,"properties":{},"required":[]}
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": ["SEND_MESSAGE","REPORT_PROGRESS","REPORT_RESULT","REQUEST_REVIEW","REQUIRE_HUMAN","REPORT_BLOCKER"]
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"text":{"type":"string","minLength":1,"maxLength":8000}},
+              "required": ["text"]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {"$ref":"#/$defs/message"},
+    {
+      "type": "array",
+      "items": {"$ref":"#/$defs/message"},
+      "maxItems": 16,
+      "minItems": 1
+    }
+  ]
+}

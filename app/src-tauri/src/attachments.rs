@@ -12,7 +12,7 @@ pub struct Attachment {
     pub stored_name: String,
 }
 fn root() -> PathBuf {
-    super::home().join("Library/Application Support/NEXUS/attachments")
+    crate::app_data().join("attachments")
 }
 fn dir(id: &str) -> Result<PathBuf, String> {
     if id.len() > 80 || !id.starts_with('n') || !id.chars().all(|c| c.is_ascii_alphanumeric()) {

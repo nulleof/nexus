@@ -11,7 +11,7 @@ pub(crate) struct AccountProfile {
     pub(crate) config_dir: String,
 }
 pub(crate) fn profiles_path() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/accounts.json")
+    crate::app_data().join("accounts.json")
 }
 pub(crate) fn load_profiles() -> Result<Vec<AccountProfile>, String> {
     let p = profiles_path();
@@ -60,8 +60,7 @@ pub(crate) fn add_account(provider: String, name: String) -> Result<AccountProfi
     }
     let mut items = load_profiles()?;
     let id = format!("{}-{}", provider, project_id());
-    let dir = home()
-        .join("Library/Application Support/NEXUS/profiles")
+    let dir = crate::app_data().join("profiles")
         .join(&id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let item = AccountProfile {
@@ -685,7 +684,7 @@ pub(crate) fn account_isolation() -> Result<Vec<ProfileIsolation>, String> {
     let mut seen = std::collections::HashSet::new();
     Ok(items.iter().map(|a|{
   let unique=seen.insert(a.config_dir.clone());
-  let expected=home().join("Library/Application Support/NEXUS/profiles").join(&a.id);
+  let expected=crate::app_data().join("profiles").join(&a.id);
   let matches=PathBuf::from(&a.config_dir)==expected;
   ProfileIsolation{profile_id:a.id.clone(),config_dir:a.config_dir.clone(),
    isolated_directory:unique&&matches,identity_verified:false,
@@ -772,6 +771,8 @@ pub(crate) async fn check_account(id: String) -> Result<AccountCheck, String> {
 }
 #[tauri::command]
 pub(crate) async fn open_codex_device_page() -> Result<(), String> {
+    #[cfg(windows)]
+    return crate::windows_desktop::open("https://auth.openai.com/codex/device".as_ref());
     #[cfg(target_os = "macos")]
     {
         let status = crate::new_command("/usr/bin/open")
@@ -784,7 +785,7 @@ pub(crate) async fn open_codex_device_page() -> Result<(), String> {
         }
         Ok(())
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         Err("This browser launcher is currently implemented for macOS only".into())
     }
@@ -795,6 +796,7 @@ pub(crate) async fn open_external(url: String) -> Result<(), String> {
         "https://claude.ai/",
         "https://code.claude.com/",
         "https://developers.openai.com/",
+        "https://chatgpt.com/",
         "https://github.com/",
         "https://opencode.ai/",
         "https://aider.chat/",
@@ -809,6 +811,10 @@ pub(crate) async fn open_external(url: String) -> Result<(), String> {
     if !allowed.iter().any(|p| url.starts_with(p)) {
         return Err("Untrusted URL".into());
     }
+    #[cfg(windows)]
+    return crate::windows_desktop::open(url.as_ref());
+    #[cfg(not(windows))]
+    {
     let status = crate::new_command("open")
         .arg(&url)
         .status()
@@ -818,6 +824,7 @@ pub(crate) async fn open_external(url: String) -> Result<(), String> {
         return Err(format!("Browser open failed: {}", status));
     }
     Ok(())
+    }
 }
 #[cfg(test)]
 mod auth_tests {

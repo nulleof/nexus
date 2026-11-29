@@ -7,6 +7,14 @@ use tauri::Emitter;
 use tokio::sync::oneshot;
 type Pending = (String, oneshot::Sender<Value>, Option<(String, String)>);
 static QUESTIONS: LazyLock<Mutex<HashMap<String, Pending>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+pub fn pending_for(chats: &[String]) -> Vec<Value> {
+    QUESTIONS.lock().map(|pending| pending.iter().filter_map(|(id, (chat, _, payload))| {
+        if !chats.contains(chat) { return None; }
+        let (_, block) = payload.as_ref()?;
+        let spec: Value = serde_json::from_str(block).ok()?;
+        Some(json!({"chatId":chat,"id":id,"questions":spec["questions"]}))
+    }).collect()).unwrap_or_default()
+}
 struct Cleanup(String);
 impl Drop for Cleanup {
     fn drop(&mut self) {

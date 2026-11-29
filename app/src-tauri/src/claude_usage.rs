@@ -4,7 +4,7 @@ use super::*;
 
 // Localhost-only Chrome extension bridge. No Claude cookies or OAuth tokens cross this boundary.
 pub(crate) fn bridge_dir() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/usage-bridge")
+    crate::app_data().join("usage-bridge")
 }
 pub(crate) fn bridge_token() -> Result<String, String> {
     let dir = bridge_dir();
@@ -237,7 +237,7 @@ pub(crate) async fn claude_accessibility_usage() -> Result<serde_json::Value, St
 }
 
 pub(crate) fn claude_statusline_dir() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/claude-statusline")
+    crate::app_data().join("claude-statusline")
 }
 pub(crate) fn statusline_profile(id: &str) -> Result<AccountProfile, String> {
     load_profiles()?
@@ -545,7 +545,7 @@ pub(crate) async fn claude_limits_probe(id: String) -> Result<bool, String> {
         return Ok(false);
     }
     let exe = find_bin("claude").ok_or("Claude Code не установлен")?;
-    let dir = home().join("Library/Application Support/NEXUS/limit-probe");
+    let dir = crate::app_data().join("limit-probe");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut child = crate::new_command(exe)
         .args([

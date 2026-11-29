@@ -53,7 +53,7 @@ pub const PRESETS: &[(&str, &str, &str)] = &[
 ];
 
 fn data() -> PathBuf {
-    home().join("Library/Application Support/NEXUS")
+    crate::app_data()
 }
 fn store_path() -> PathBuf {
     data().join("mcp-servers.json")

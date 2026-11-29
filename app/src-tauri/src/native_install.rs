@@ -21,8 +21,7 @@ async fn output(mut cmd: Command, cancel: &AtomicBool) -> Result<Vec<u8>, String
     Ok(out.stdout)
 }
 pub async fn install(app: &tauri::AppHandle, id: &str, cancel: Arc<AtomicBool>) -> Result<(), String> {
-    let root = home()
-        .join("Library/Application Support/NEXUS/installers")
+    let root = crate::app_data().join("installers")
         .join(format!("{id}-{}", project_id()));
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     let result=async{
@@ -54,7 +53,7 @@ pub async fn install(app: &tauri::AppHandle, id: &str, cancel: Arc<AtomicBool>) 
 }
 
 pub async fn ollama(app: &tauri::AppHandle, cancel: Arc<AtomicBool>) -> Result<(), String> {
-    let managed = home().join("Library/Application Support/NEXUS/runtime/Ollama.app");
+    let managed = crate::app_data().join("runtime/Ollama.app");
     let installed = [
         PathBuf::from("/Applications/Ollama.app"),
         home().join("Applications/Ollama.app"),
@@ -65,8 +64,7 @@ pub async fn ollama(app: &tauri::AppHandle, cancel: Arc<AtomicBool>) -> Result<(
     let target = if let Some(installed) = installed {
         installed
     } else {
-        let root = home()
-            .join("Library/Application Support/NEXUS/installers")
+        let root = crate::app_data().join("installers")
             .join(format!("ollama-{}", project_id()));
         std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
         let result = async {

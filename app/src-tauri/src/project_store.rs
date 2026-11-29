@@ -88,7 +88,7 @@ pub(crate) struct ProjectStore {
 }
 pub(crate) static PROJECTS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub(crate) fn project_store_path() -> PathBuf {
-    home().join("Library/Application Support/NEXUS/projects.json")
+    crate::app_data().join("projects.json")
 }
 pub(crate) fn load_project_store() -> Result<ProjectStore, String> {
     let path = project_store_path();
@@ -135,7 +135,7 @@ pub(crate) fn list_projects() -> Result<Vec<NexusProject>, String> {
     let _guard = PROJECTS_LOCK.lock().map_err(|_| "Project storage lock failed")?;
     let mut db = load_project_store()?;
     if !db.projects.iter().any(|p| p.id == "nexus-system") {
-        let workspace = home().join("Library/Application Support/NEXUS/system-workspace");
+        let workspace = crate::app_data().join("system-workspace");
         std::fs::create_dir_all(&workspace).map_err(|e| e.to_string())?;
         db.projects.insert(
             0,

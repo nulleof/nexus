@@ -26,6 +26,7 @@ import {
   arbiterCandidates,
 } from './agent-catalog.js';
 import {PermissionCard} from './permission-card.jsx';
+import {CodexOrc, codexOrcWindows} from './codexorc.jsx';
 import {ProjectNavigation} from './project-navigation.jsx';
 import {useChatScroll} from './use-chat-scroll.js';
 import {ComposerParams, ParamRow, composerParamsSummary} from './composer-params.jsx';
@@ -108,6 +109,7 @@ const REASONING_LABELS = {
 };
 
 function App() {
+  const [orcOpen, setOrcOpen] = useState(false);
   const [historyMeta, setHistoryMeta] = useState({hasMore: false, beforeId: null}),
     [historyBusy, setHistoryBusy] = useState(false),
     [historyChat, setHistoryChat] = useState(''),
@@ -622,7 +624,8 @@ function App() {
     setModelsBusy(true);
     setModelLoadError('');
     try {
-      setModelChoices(await invoke('list_chat_models'));
+      const rows = await invoke('list_chat_models');
+      setModelChoices(codexOrcWindows ? rows.filter(row => row.provider === 'codex') : rows);
     } catch (e) {
       setModelLoadError(loc('Не удалось загрузить модели: ') + String(e));
     } finally {
@@ -1315,7 +1318,7 @@ function App() {
     if (queued) queuedSendRef.current = null;
     const quote = queued ? null : replyTo;
     if (modelSaving) return;
-    if (!continueMessageId) offerMcp(routingText(input, chatMessages), activeChat);
+    if (!codexOrcWindows && !continueMessageId) offerMcp(routingText(input, chatMessages), activeChat);
     const resolved = routingAdvice(input, {
       ...routeOptions,
       selection: routeApproval.current?.text === input ? routeApproval.current.choice : modelChoice,
@@ -1325,14 +1328,16 @@ function App() {
       return;
     }
 
-    const team = continueMessageId
-      ? null
-      : teamPlan(
-          (quote ? loc('Контекст цитаты: ') + quote.content.slice(0, 3000).replace(/\n/g, ' ') + '\n' : '') +
-            input,
-          routeOptions,
-          teamMode
-        );
+    const team =
+      continueMessageId || codexOrcWindows
+        ? null
+        : teamPlan(
+            (quote
+              ? loc('Контекст цитаты: ') + quote.content.slice(0, 3000).replace(/\n/g, ' ') + '\n'
+              : '') + input,
+            routeOptions,
+            teamMode
+          );
     if (team?.error) {
       setProjectError(team.error);
       return;
@@ -1433,7 +1438,8 @@ function App() {
           ? routingAdvice(input, {...routeOptions, selection: modelChoice, random: Math.random})
           : null;
       let finalChoice = (auto && !auto.error && auto.choice) || resolved.choice;
-      const candidates = auto && !auto.trivial ? arbiterCandidates(auto, routeOptions.quotaLeft) : [];
+      const candidates =
+        !codexOrcWindows && auto && !auto.trivial ? arbiterCandidates(auto, routeOptions.quotaLeft) : [];
       if (candidates.length >= 2) {
         setChatTrace(loc('Подбираю модель: уточняю тип задачи и сравниваю {0} варианта', candidates.length));
         const verdict = await invoke('route_arbiter', {
@@ -2076,9 +2082,11 @@ function App() {
           </button>
         </div>
         <div className="brand">
-          <span className="mark">◇</span> NEXUS <span className="minor">/ DESKTOP</span>
+          <span className="mark">◇</span> {codexOrcWindows ? 'CodexOrc' : 'NEXUS'}{' '}
+          <span className="minor">/ DESKTOP</span>
         </div>
         <div className="topright">
+          {codexOrcWindows && <button onClick={() => setOrcOpen(true)}>ChatGPT</button>}
           <span className="status">● LOCAL SYSTEM</span>
           {activeChat && !panelShown && (
             <button
@@ -3077,8 +3085,9 @@ function App() {
         onClose={() => setOpen(false)}
         onReopen={() => setOpen(true)}
         initialProvider={connectionTarget}
-        agents={agents}
-        accounts={accounts}
+        agents={codexOrcWindows ? agents.filter(agent => agent.id === 'codex') : agents}
+        accounts={codexOrcWindows ? accounts.filter(account => account.provider === 'codex') : accounts}
+        codexOnly={codexOrcWindows}
         jobs={jobs}
         logs={logs}
         checks={accountChecks}
@@ -3097,6 +3106,25 @@ function App() {
         onModels={loadChatModels}
         onProviderRows={setProviderRows}
       />
+      {orcOpen && (
+        <CodexOrc
+          key={activeProject}
+          project={projects.find(project => project.id === activeProject)}
+          chats={chats}
+          accounts={accounts}
+          onClose={() => setOrcOpen(false)}
+          onWorker={id => {
+            setOrcOpen(false);
+            navigateChat(id);
+          }}
+          onChats={() => {
+            window.dispatchEvent(new Event('nexus-chat-lifecycle'));
+            invoke('list_project_chats', {projectId: activeProject})
+              .then(setChats)
+              .catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 }

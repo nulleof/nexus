@@ -9,6 +9,7 @@ struct Pending {
     chat: String,
     grant: Option<Grant>,
     send: oneshot::Sender<bool>,
+    request: Value,
 }
 #[derive(Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 struct Grant {
@@ -185,9 +186,20 @@ pub async fn ask(
     kind: &str,
     params: Value,
 ) -> Result<bool, String> {
+    ask_with_grants(app, chat, provider, kind, params, true).await
+}
+
+pub async fn ask_with_grants(
+    app: &tauri::AppHandle,
+    chat: &str,
+    provider: &str,
+    kind: &str,
+    params: Value,
+    use_saved_grants: bool,
+) -> Result<bool, String> {
     // «Выполнение · без разрешений» approves without a card. Actions in the user's own Chrome (personal
     // accounts) are still confirmed one by one.
-    if auto_approves(kind, &params) && super::chat_runs::auto_approved(chat) {
+    if use_saved_grants && auto_approves(kind, &params) && super::chat_runs::auto_approved(chat) {
         let _ = app.emit(
             "chat-progress",
             json!({"chatId":chat,"stage":format!("Разрешено без вопроса: {}", auto_label(kind, &params))}),
@@ -200,7 +212,7 @@ pub async fn ask(
         .find(|c| c.id == chat)
         .ok_or("Chat not found")?
         .project_id;
-    let rule = scope(kind, &params);
+    let rule = use_saved_grants.then(|| scope(kind, &params)).flatten();
     let grant = rule.as_ref().map(|(scope, _)| Grant {
         project,
         provider: provider.into(),
@@ -215,6 +227,7 @@ pub async fn ask(
     }
     let id = super::project_id();
     let (tx, rx) = oneshot::channel();
+    let request = json!({"id":id,"chatId":chat,"provider":provider,"kind":kind,"details":params,"rememberLabel":rule.map(|(_,label)|label)});
     PENDING
         .lock()
         .map_err(|_| "Permission registry unavailable")?
@@ -224,6 +237,7 @@ pub async fn ask(
                 chat: chat.into(),
                 grant,
                 send: tx,
+                request: request.clone(),
             },
         );
     let _cleanup = Cleanup {
@@ -231,11 +245,16 @@ pub async fn ask(
         chat: chat.into(),
         id: id.clone(),
     };
-    app.emit("chat-permission",json!({"id":id,"chatId":chat,"provider":provider,"kind":kind,"details":params,"rememberLabel":rule.map(|(_,label)|label)})).map_err(|e|e.to_string())?;
+    app.emit("chat-permission", request).map_err(|e|e.to_string())?;
     tokio::time::timeout(std::time::Duration::from_secs(600), rx)
         .await
         .map_err(|_| "Permission request expired")?
         .map_err(|_| "Permission cancelled".into())
+}
+
+pub fn pending_for(chats: &[String]) -> Vec<Value> {
+    PENDING.lock().map(|pending| pending.values().filter(|request| chats.contains(&request.chat))
+        .map(|request| request.request.clone()).collect()).unwrap_or_default()
 }
 #[tauri::command]
 pub fn answer_agent_permission(
@@ -292,6 +311,7 @@ mod tests {
                 chat: "c".into(),
                 grant: None,
                 send: tx,
+                request: Value::Null,
             },
         );
         assert!(answer_agent_permission("wrong".into(), id.clone(), true, None).is_err());

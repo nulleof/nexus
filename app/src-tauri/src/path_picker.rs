@@ -14,9 +14,6 @@ pub(crate) fn picker_script(kind: &str) -> Option<&'static str> {
 #[tauri::command]
 pub async fn pick_path(kind: String, prompt: Option<String>) -> Result<Option<String>, String> {
     let script = picker_script(&kind).ok_or("Неизвестный тип выбора")?;
-    if !cfg!(target_os = "macos") {
-        return Err("Выбор файла доступен только в macOS".into());
-    }
     let prompt: String = prompt
         .unwrap_or_else(|| {
             if kind == "folder" {
@@ -29,27 +26,35 @@ pub async fn pick_path(kind: String, prompt: Option<String>) -> Result<Option<St
         .filter(|c| !c.is_control())
         .take(120)
         .collect();
-    let out = crate::new_command("osascript")
-        .args(["-e", script, "--", &prompt])
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        // -128 is «User canceled».
-        let err = String::from_utf8_lossy(&out.stderr);
-        return if err.contains("-128") {
-            Ok(None)
+    #[cfg(windows)]
+    return crate::windows_desktop::pick(&kind, &prompt).await;
+    #[cfg(not(windows))]
+    {
+        if !cfg!(target_os = "macos") {
+            return Err("File picker is unavailable on this platform".into());
+        }
+        let out = crate::new_command("osascript")
+            .args(["-e", script, "--", &prompt])
+            .output()
+            .await
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            // -128 is «User canceled».
+            let err = String::from_utf8_lossy(&out.stderr);
+            return if err.contains("-128") {
+                Ok(None)
+            } else {
+                Err("Не удалось открыть окно выбора".into())
+            };
+        }
+        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let path = if kind == "folder" {
+            path.trim_end_matches('/').to_string()
         } else {
-            Err("Не удалось открыть окно выбора".into())
+            path
         };
+        Ok((!path.is_empty()).then_some(path))
     }
-    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    let path = if kind == "folder" {
-        path.trim_end_matches('/').to_string()
-    } else {
-        path
-    };
-    Ok((!path.is_empty()).then_some(path))
 }
 
 #[cfg(test)]

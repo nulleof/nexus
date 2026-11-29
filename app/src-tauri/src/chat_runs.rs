@@ -220,7 +220,7 @@ pub mod journal {
     static FILE: Mutex<()> = Mutex::new(());
 
     fn path() -> std::path::PathBuf {
-        super::super::home().join("Library/Application Support/NEXUS/live-runs.json")
+        crate::app_data().join("live-runs.json")
     }
     fn read() -> HashMap<String, String> {
         std::fs::read(path())

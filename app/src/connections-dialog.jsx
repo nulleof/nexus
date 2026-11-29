@@ -62,6 +62,7 @@ export function ConnectionsDialog({
   onModels,
   onProviderRows,
   initialProvider,
+  codexOnly = false,
 }) {
   const [tab, setTab] = useState('catalog'),
     [search, setSearch] = useState(''),
@@ -131,6 +132,7 @@ export function ConnectionsDialog({
     refreshing = useRef(false),
     lastFocus = useRef(null);
   async function refresh(verify = false) {
+    if (codexOnly) return;
     if (refreshing.current) return;
     refreshing.current = true;
     try {
@@ -194,12 +196,12 @@ export function ConnectionsDialog({
   useEffect(() => {
     if (open && initialProvider && initial.current !== initialProvider) {
       initial.current = initialProvider;
-      if (initialProvider.startsWith('mcp:')) {
+      if (!codexOnly && initialProvider.startsWith('mcp:')) {
         setForm(null);
         setTab('mcp');
         setMcpFocus(initialProvider.slice(4));
       }
-      const item = CATALOG.find(a => a.id === initialProvider);
+      const item = CATALOG.find(a => a.id === initialProvider && (!codexOnly || a.id === 'codex'));
       if (item) {
         setTab('catalog');
         setSearch(item.name);
@@ -506,30 +508,34 @@ export function ConnectionsDialog({
                   : total}
               </span>
             </button>
-            <button
-              className={tab === 'channels' ? 'active' : ''}
-              onClick={() => {
-                setTab('channels');
-                setForm(null);
-                setKey('');
-              }}
-            >
-              {loc('Каналы')}
-            </button>
-            <button
-              className={tab === 'mcp' ? 'active' : ''}
-              onClick={() => {
-                setTab('mcp');
-                setForm(null);
-                setKey('');
-              }}
-            >
-              MCP
-            </button>
-            <button onClick={() => edit({name: '', kind: 'custom'})}>
-              <Plus size={15} />
-              {loc('Свой агент')}
-            </button>
+            {!codexOnly && (
+              <>
+                <button
+                  className={tab === 'channels' ? 'active' : ''}
+                  onClick={() => {
+                    setTab('channels');
+                    setForm(null);
+                    setKey('');
+                  }}
+                >
+                  {loc('Каналы')}
+                </button>
+                <button
+                  className={tab === 'mcp' ? 'active' : ''}
+                  onClick={() => {
+                    setTab('mcp');
+                    setForm(null);
+                    setKey('');
+                  }}
+                >
+                  MCP
+                </button>
+                <button onClick={() => edit({name: '', kind: 'custom'})}>
+                  <Plus size={15} />
+                  {loc('Свой агент')}
+                </button>
+              </>
+            )}
           </div>
           {activity && (activity.back || percent) && (
             <div className="connections-activity" role="status">
@@ -551,12 +557,16 @@ export function ConnectionsDialog({
             </div>
           )}
           <div className="connections-content">
-            <div hidden={tab !== 'channels' || !!form}>
-              <ChannelsPanel onBusy={setChannelBusy} />
-            </div>
-            <div hidden={tab !== 'mcp' || !!form}>
-              <McpPanel onBusy={setMcpBusy} focus={mcpFocus} onFocused={() => setMcpFocus('')} />
-            </div>
+            {!codexOnly && (
+              <>
+                <div hidden={tab !== 'channels' || !!form}>
+                  <ChannelsPanel onBusy={setChannelBusy} />
+                </div>
+                <div hidden={tab !== 'mcp' || !!form}>
+                  <McpPanel onBusy={setMcpBusy} focus={mcpFocus} onFocused={() => setMcpFocus('')} />
+                </div>
+              </>
+            )}
             {form ? (
               <form className="connection-form" onSubmit={submit}>
                 <button
@@ -763,6 +773,7 @@ export function ConnectionsDialog({
                 <div className="connections-catalog">
                   {CATALOG.filter(
                     a =>
+                      (!codexOnly || a.id === 'codex') &&
                       (a.name + ' ' + a.description).toLowerCase().includes(search.toLowerCase()) &&
                       (filter === 'all' ||
                         (filter === 'ready' && connected(a)) ||

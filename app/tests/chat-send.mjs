@@ -19,6 +19,7 @@ function fixture({chat = '', fail = false} = {}) {
   let release;
   const gate = new Promise(r => (release = r));
   const ctx = {
+    codexOrcWindows: false,
     loc,
     teamPlan,
     teamMode: 'single',

@@ -18,7 +18,7 @@ static INSTALL_CANCEL: AtomicBool = AtomicBool::new(false);
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 
 fn data() -> PathBuf {
-    home().join("Library/Application Support/NEXUS")
+    crate::app_data()
 }
 fn root() -> PathBuf {
     data().join("tools/browser")

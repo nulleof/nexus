@@ -1,0 +1,128 @@
+.orc-dialog {
+  color: var(--text-body, #e5e5e5);
+  background: #242424;
+  border: 1px solid #424242;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #0008;
+  width: min(1040px, 92vw);
+  max-height: 88vh;
+  padding: 0 20px 20px;
+}
+
+.orc-dialog::backdrop {
+  background: #0009;
+}
+.orc-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: #242424;
+  z-index: 1;
+  padding: 12px 0;
+}
+.orc-heading h2,
+.orc-heading p,
+.orc-grid h3 {
+  margin: 0;
+}
+.orc-heading p,
+.orc-hint,
+.orc-list time {
+  color: var(--text-muted, #a7a7a7);
+}
+.orc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.orc-grid > section {
+  min-width: 0;
+  background: #292929;
+  border: 1px solid #3e3e3e;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.orc-grid p {
+  margin: 2px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.orc-grid label {
+  display: grid;
+  gap: 3px;
+}
+.orc-grid input:not([type='checkbox']),
+.orc-grid textarea {
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+  background: #1d1d1d;
+  border: 1px solid #464646;
+  border-radius: 6px;
+  padding: 7px;
+  box-sizing: border-box;
+}
+.orc-grid textarea {
+  resize: vertical;
+}
+.orc-grid .orc-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.orc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.orc-actions input:not([type='checkbox']) {
+  flex: 1;
+}
+.orc-limits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.orc-list {
+  margin: 0;
+  padding-left: 19px;
+  overflow-wrap: anywhere;
+}
+.orc-list li {
+  margin-block: 5px;
+}
+.orc-task {
+  border-top: 1px solid #454545;
+  padding: 8px 0;
+}
+.orc-task summary {
+  cursor: pointer;
+}
+.orc-stream {
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.orc-attachment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.orc-error {
+  color: #ffaaaa;
+  white-space: pre-wrap;
+}
+@media (max-width: 720px) {
+  .orc-grid {
+    grid-template-columns: 1fr;
+  }
+}
