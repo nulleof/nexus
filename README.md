@@ -14,9 +14,11 @@ CodexOrc is a Windows 11 x64 desktop app for coordinating an existing ChatGPT co
 
 Native Chat handoffs require user action. The review loop uses the same Codex thread for corrections. See the [native Chat capability matrix](BLOCKERS.md).
 
+Each local project uses one Git repository root and its bound worktrees. Final technical verification and commits inside the connected repository are owner-controlled.
+
 ## Develop and build
 
-Install Node.js 22 or newer, a current stable Rust MSVC toolchain, and Visual Studio C++ Build Tools with a Windows SDK. From the repository root, run:
+Install Node.js 22 or newer, a current stable Rust MSVC toolchain, and Visual Studio C++ Build Tools with a Windows SDK. Run the development or production command from the repository root.
 
 ```powershell
 pwsh -File ./scripts/dev-windows.ps1
